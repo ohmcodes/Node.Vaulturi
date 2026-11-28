@@ -2,6 +2,9 @@
 # ---------- build the web client ----------
 FROM node:24-alpine AS build
 WORKDIR /app
+# Vite needs WebAssembly SIMD (SSE4.1 on x86). Fail early with a clear message on CPUs without it.
+COPY deploy/scripts/check-wasm-simd.cjs /tmp/check-wasm-simd.cjs
+RUN node /tmp/check-wasm-simd.cjs
 COPY package.json package-lock.json ./
 COPY packages/crypto/package.json packages/crypto/
 COPY packages/shared/package.json packages/shared/

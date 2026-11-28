@@ -234,6 +234,25 @@ Then `npm start` (`expo start --dev-client`) for the Metro bundler.
 
 The mobile app sends `x-vaulturi-client: mobile` on every request and uses `Argon2` from the native module via `setArgon2Impl` in `packages/crypto`. Native projects are generated and should not be committed. The `.gitignore` already excludes `apps/mobile/android/`, `apps/mobile/ios/` and `apps/mobile/.expo/`.
 
+## Docker build fails with "Wasm SIMD unsupported"
+
+`npm run build -w @vaulturi/web` inside `docker build` stops with
+`CompileError: WebAssembly.compile(): ... Wasm SIMD unsupported`.
+
+**Cause:** Vite's import scanner (es-module-lexer, bundled inside Vite) is WebAssembly that uses SIMD instructions. V8 enables Wasm SIMD only when the CPU has SSE4.1 (x86) or NEON (ARM). Very old CPUs, and VMs that expose a generic CPU model (Proxmox/KVM `kvm64` or `qemu64`, some VPS plans, old QEMU emulation), don't have it. Check on the Docker host:
+
+```bash
+grep -c sse4_1 /proc/cpuinfo    # 0 means no SSE4.1
+```
+
+Only the **build** needs SIMD. The running server does not: its Argon2id (hash-wasm) works without SIMD. The Dockerfile runs `deploy/scripts/check-wasm-simd.cjs` first and stops with these options:
+
+1. **Use the prebuilt image.** `.github/workflows/docker.yml` builds `ghcr.io/<owner>/vaulturi` for amd64 and arm64 on GitHub's runners (on pushes to `main`, `v*` tags, or a manual run). On the server, run `docker compose pull && docker compose up -d`. If the package is private, run `docker login ghcr.io` first with a token that has `read:packages`, or make the package public in GitHub. `VAULTURI_IMAGE` in `.env` overrides the image name.
+2. **Build elsewhere and copy:** `docker build -t ghcr.io/ohmcodes/vaulturi:latest .` on your PC, then `docker save ghcr.io/ohmcodes/vaulturi:latest | ssh server docker load`.
+3. **Fix the VM:** in Proxmox, set the VM's CPU type to `host` (or `x86-64-v2` or newer) and restart the VM.
+
+You can reproduce the failure on any machine: `node --no-enable-sse4-1 deploy/scripts/check-wasm-simd.cjs`.
+
 ## 11. Release checklist
 
 1. **Version:** bump `version` in the root `package.json` and in every workspace package (`packages/*`, `apps/server`, `apps/web`, `apps/desktop`, `apps/mobile`). Keep them identical.
