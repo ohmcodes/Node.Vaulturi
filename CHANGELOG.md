@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Character counter in the strength meter (item editor, setup, password change) and in the generator.
 - Emergency Kit: **Copy kit** and **Copy Secret Key** during setup (clipboard clears after 60 s), plus **Copy codes** for recovery codes. Settings > This device can download or copy the Emergency Kit again when the Secret Key is remembered on that device.
 
+### Changed
+
+- Default storage folder is now `vaulturi-data/` instead of the generic `data/` (and `/var/lib/vaulturi` in Docker), so it no longer clashes with other projects. An existing `data/` folder with a Vaulturi database is moved automatically the next time the server starts, unless `DATA_DIR` points somewhere custom.
+
 ### Fixed
 
 - Copy buttons now work on non-HTTPS origins (for example `http://192.168.x.x` on a LAN) and in embedded browsers that deny the Clipboard API, through an `execCommand('copy')` fallback. Automatic clipboard clearing is best effort there.

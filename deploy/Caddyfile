@@ -18,7 +18,7 @@
 		Strict-Transport-Security "max-age=63072000; includeSubDomains"
 	}
 
-	reverse_proxy vaulturi:8787 {
+	reverse_proxy vaulturi:3016 {
 		header_up X-Forwarded-Proto {scheme}
 	}
 

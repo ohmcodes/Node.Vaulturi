@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { openDb } from './db.js';
+import { openDb, migrateLegacyDataDir } from './db.js';
 import { createServerKeys } from './serverCrypto.js';
 import { createTokenService } from './tokens.js';
 import { createLogger } from './logger.js';
@@ -20,6 +20,8 @@ import vaultRoutes from '../routes/vault.js';
 
 export async function createContext(cfg) {
   const log = createLogger(cfg.logLevel);
+  const moved = migrateLegacyDataDir(cfg);
+  if (moved) log.warn(moved, 'moved the data folder to its new default location; update DATA_DIR in .env if you set it');
   const db = openDb(cfg);
   const keys = createServerKeys(cfg.serverEncKey);
   const tokens = await createTokenService(cfg);

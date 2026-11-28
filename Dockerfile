@@ -28,8 +28,8 @@ RUN npm ci --omit=dev --workspace @vaulturi/server --ignore-scripts && npm cache
 FROM node:24-alpine
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
-    PORT=8787 \
-    DATA_DIR=/data \
+    PORT=3016 \
+    DATA_DIR=/var/lib/vaulturi \
     WEB_DIST=/app/apps/web/dist
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules
@@ -37,9 +37,9 @@ COPY packages packages
 COPY apps/server apps/server
 COPY --from=build /app/apps/web/dist apps/web/dist
 COPY package.json ./
-RUN rm -rf apps/server/test && mkdir -p /data && chown node:node /data
+RUN rm -rf apps/server/test && mkdir -p /var/lib/vaulturi && chown node:node /var/lib/vaulturi
 USER node
-VOLUME ["/data"]
-EXPOSE 8787
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8787/api/health || exit 1
+VOLUME ["/var/lib/vaulturi"]
+EXPOSE 3016
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:3016/api/health || exit 1
 CMD ["node", "apps/server/index.js"]

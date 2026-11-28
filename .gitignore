@@ -161,6 +161,7 @@ vite.config.ts.timestamp-*
 .env.*
 !.env.example
 data/
+vaulturi-data/
 *.db
 *.db-wal
 *.db-shm

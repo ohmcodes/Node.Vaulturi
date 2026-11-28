@@ -9,6 +9,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const serverRoot = path.resolve(here, '..');
 const repoRoot = path.resolve(serverRoot, '../..');
 
+// Default storage folder. Named after the app so it never clashes with other projects' `data/`.
+export const DEFAULT_DATA_DIR = './vaulturi-data';
+// Folder used before 0.2.0. Moved to DEFAULT_DATA_DIR on first start (see libs/db.js).
+const LEGACY_DATA_DIR = './data';
+
 function loadEnvFiles() {
   const candidates = [process.env.ENV_FILE, path.join(process.cwd(), '.env'), path.join(repoRoot, '.env'), path.join(serverRoot, '.env')];
   for (const f of candidates) {
@@ -37,10 +42,11 @@ export function loadConfig(overrides = null) {
     envFile,
     production,
     appName: env.APP_NAME || APP_NAME,
-    port: int(env.PORT, 8787),
+    port: int(env.PORT, 3016),
     host: env.HOST || '127.0.0.1',
-    publicOrigin: env.PUBLIC_ORIGIN || `http://localhost:${int(env.PORT, 8787)}`,
-    dataDir: path.resolve(repoRoot, env.DATA_DIR || './data'),
+    publicOrigin: env.PUBLIC_ORIGIN || `http://localhost:${int(env.PORT, 3016)}`,
+    dataDir: path.resolve(repoRoot, env.DATA_DIR || DEFAULT_DATA_DIR),
+    legacyDataDir: path.resolve(repoRoot, LEGACY_DATA_DIR),
     dbFile: env.DB_FILE || null, // ':memory:' in tests
     deploymentToken: env.DEPLOYMENT_TOKEN || '',
     jwtPrivateKeyPem: env.JWT_PRIVATE_KEY_B64 ? Buffer.from(env.JWT_PRIVATE_KEY_B64, 'base64').toString('utf8') : '',

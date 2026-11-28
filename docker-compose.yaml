@@ -11,11 +11,11 @@ services:
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
-      DATA_DIR: /data
+      DATA_DIR: /var/lib/vaulturi
       TRUST_PROXY: "1"
       REQUIRE_HTTPS: "true"
     volumes:
-      - vaulturi-data:/data
+      - vaulturi-data:/var/lib/vaulturi
     read_only: true
     tmpfs:
       - /tmp
@@ -23,7 +23,7 @@ services:
     security_opt:
       - no-new-privileges:true
     expose:
-      - "8787"
+      - "3016"
     networks: [internal]
 
   caddy:

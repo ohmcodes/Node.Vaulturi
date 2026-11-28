@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 if (fs.existsSync(path.join(root, '.env'))) process.loadEnvFile(path.join(root, '.env'));
-const dataDir = path.resolve(root, process.env.DATA_DIR || './data');
+const dataDir = path.resolve(root, process.env.DATA_DIR || './vaulturi-data');
 const src = path.join(dataDir, 'vaulturi.db');
 const outDir = path.resolve(process.argv[2] || path.join(dataDir, 'backups'));
 fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
