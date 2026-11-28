@@ -66,7 +66,7 @@ That's all. Compose pulls the prebuilt image from `ghcr.io/ohmcodes/vaulturi` (b
 - **Your own reverse proxy** (Nginx Proxy Manager, Traefik, Caddy...): proxy your domain to `http://<host>:3016` with WebSockets enabled. Only the proxy should reach port 3016 (see [SECURITY.md](docs/SECURITY.md)).
 - **Bundled Caddy** with automatic certificates: `VAULT_DOMAIN=vault.example.com docker compose --profile caddy up -d`. Point DNS at the host and open ports 80 and 443. See [deploy/Caddyfile](deploy/Caddyfile).
 
-Optional settings (`PUBLIC_ORIGIN`, `ALLOWED_IPS`, your own secrets...) go in a `.env` next to `docker-compose.yaml`; see [.env.example](.env.example). Update with `git pull && docker compose pull && docker compose up -d`. To build the image on your own machine instead: `docker compose -f docker-compose.yaml -f docker-compose.build.yaml up -d --build`.
+Optional settings (`PUBLIC_ORIGIN`, `ALLOWED_IPS`, your own secrets...) go in a `.env` next to `docker-compose.yaml`; see [.env.example](.env.example). Update with `docker compose up -d`: compose checks ghcr.io for a newer image on every start (`pull_policy: always`; set `VAULTURI_PULL=missing` in `.env` to turn that off). To build the image on your own machine instead: `docker compose -f docker-compose.yaml -f docker-compose.build.yaml up -d --build`.
 
 Backups: `npm run backup` writes a consistent copy of the database to `vaulturi-data/backups/`. The backup contains the encrypted 2FA seed, so store it privately. In Docker, also keep a private copy of `secrets.env` (`docker compose cp vaulturi:/var/lib/vaulturi/secrets.env .`): losing `SERVER_ENC_KEY` breaks 2FA.
 

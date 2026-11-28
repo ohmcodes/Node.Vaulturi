@@ -9,13 +9,15 @@
 # own reverse proxy (Nginx Proxy Manager, Traefik, Caddy...) pointing at port 3016, or use the
 # bundled Caddy:  VAULT_DOMAIN=vault.example.com docker compose --profile caddy up -d
 #
-# Update:            docker compose pull && docker compose up -d
+# Update:            docker compose up -d   (always pulls the newest image)
 # Build it yourself: docker compose -f docker-compose.yaml -f docker-compose.build.yaml up -d --build
 # Optional settings go in .env (all have defaults). See .env.example.
 services:
   vaulturi:
     image: ${VAULTURI_IMAGE:-ghcr.io/ohmcodes/vaulturi:latest}
-    pull_policy: missing
+    # Check ghcr.io for a newer image on every `up`, so git-based deploy tools that only run
+    # `docker compose up -d` stay current. Set VAULTURI_PULL=missing to stop that.
+    pull_policy: ${VAULTURI_PULL:-always}
     restart: unless-stopped
     environment:
       NODE_ENV: production

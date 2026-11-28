@@ -19,7 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- `docker compose up -d` pulls the prebuilt image from `ghcr.io/ohmcodes/vaulturi` instead of building, so servers whose CPU can't run the web build (no Wasm SIMD) work out of the box. Build locally with `-f docker-compose.build.yaml`.
+- `docker compose up -d` pulls the prebuilt image from `ghcr.io/ohmcodes/vaulturi` instead of building, so servers whose CPU can't run the web build (no Wasm SIMD) work out of the box. Build locally with `-f docker-compose.build.yaml`. Every `docker compose up -d` checks for a newer image (`VAULTURI_PULL=missing` turns that off), so git-based deploy tools that never run `docker compose pull` stay up to date.
 - `docker-compose.yaml` publishes Vaulturi on port 3016 (`VAULTURI_PORT`) for your own reverse proxy. Caddy is now optional: `docker compose --profile caddy up -d`.
 - `PUBLIC_ORIGIN` is optional. When unset, the WebSocket accepts pages served from the host the request was sent to.
 
