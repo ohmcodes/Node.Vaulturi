@@ -29,9 +29,10 @@ if (!ok) {
   Vite needs it at build time.
 
   Options:
-    1. Use the prebuilt image instead of building here:
+    1. Use the prebuilt image instead of building here (the default compose file does that):
          docker compose pull && docker compose up -d
-       (published by .github/workflows/docker.yml to ghcr.io)
+       (published by .github/workflows/docker.yml to ghcr.io; don't pass --build or
+        -f docker-compose.build.yaml)
     2. Build on another machine (your PC) and copy the image:
          docker build -t vaulturi:latest .
          docker save vaulturi:latest | ssh <server> docker load
