@@ -5,7 +5,9 @@
   "description": "Self-hosted, zero-knowledge credential vault for web, Windows (Electron) and mobile.",
   "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "workspaces": [
     "packages/crypto",
     "packages/shared",
@@ -22,6 +24,7 @@
     "desktop": "npm run start -w @vaulturi/desktop",
     "desktop:dist": "npm run dist -w @vaulturi/desktop",
     "test": "npm test -w @vaulturi/crypto -w @vaulturi/shared -w @vaulturi/server",
-    "backup": "node deploy/scripts/backup.js"
+    "backup": "node deploy/scripts/backup.js",
+    "setup-token": "node apps/server/bin/setup-token.js"
   }
 }

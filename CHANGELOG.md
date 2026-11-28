@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Website and profile URL fields have an **Open** button (opens in your browser; in the desktop app, in the system browser).
 - Generator: PIN, alphanumeric, hex key, Base64/Base64url key, JWT HMAC secret (HS256/384/512), API key with prefix, UUID v4, username, Wi-Fi key and backup-code sets, alongside passwords and passphrases.
 - Character counter in the strength meter (item editor, setup, password change) and in the generator.
-- Plain `docker compose up -d` now works with no `.env` and no Node on the host. The Docker image sets `AUTO_SECRETS=true`: missing secrets are generated once in `/var/lib/vaulturi/secrets.env` (mode 600) and reused. Get the setup token with `docker compose exec vaulturi grep DEPLOYMENT_TOKEN /var/lib/vaulturi/secrets.env`.
+- Plain `docker compose up -d` now works with no `.env` and no Node on the host. The Docker image sets `AUTO_SECRETS=true`: missing secrets are generated once in `/var/lib/vaulturi/secrets.env` (mode 600) and reused. Secrets set in a `.env` next to `docker-compose.yaml` win, and then no `secrets.env` is created. Get the setup token, wherever it lives, with `docker compose exec vaulturi node apps/server/bin/setup-token.js`.
 - Emergency Kit: **Copy kit** and **Copy Secret Key** during setup (clipboard clears after 60 s), plus **Copy codes** for recovery codes. Settings > This device can download or copy the Emergency Kit again when the Secret Key is remembered on that device.
 
 ### Changed
