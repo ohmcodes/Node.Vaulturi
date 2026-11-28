@@ -5,6 +5,7 @@ import {
   generateSecretKey, parseSecretKey, newSalt, deriveMasterKeys, validateKdfParams,
   encryptJSON, decryptJSON, createVaultKey, unwrapVaultKey, rewrapVaultKey, aad,
   generateDeviceKeyPair, exportPublicJwk, signLogin, verifyLogin,
+  generateLocalKey, sealVaultKeyForQuickUnlock, openQuickUnlock,
 } from '../src/index.js';
 
 // Fast params for tests only (still above the validator floor).
@@ -122,4 +123,22 @@ test('device key sign / verify', async () => {
   assert.equal(await verifyLogin(jwk, 'nonce-1', 'dev-1', sig), true);
   assert.equal(await verifyLogin(jwk, 'nonce-2', 'dev-1', sig), false);
   assert.equal(await verifyLogin(jwk, 'nonce-1', 'dev-2', sig), false);
+});
+
+test('quick unlock needs both the device key and the server share', async () => {
+  const importKey = (raw) => globalThis.crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  const encKey = await importKey(randomBytes(32));
+  const { wrapped, key } = await createVaultKey(encKey);
+  const localKey = await generateLocalKey();
+  const share = b64u(randomBytes(32));
+  const sid = 'sid-1';
+  const sealed = await sealVaultKeyForQuickUnlock({ encKey, wrappedVaultKey: wrapped, localKey, share, sid });
+
+  const opened = await openQuickUnlock({ sealed, localKey, share, sid });
+  const ct = await encryptJSON(key, { a: 1 }, 'x');
+  assert.deepEqual(await decryptJSON(opened, ct, 'x'), { a: 1 });
+
+  await assert.rejects(openQuickUnlock({ sealed, localKey, share: b64u(randomBytes(32)), sid }));
+  await assert.rejects(openQuickUnlock({ sealed, localKey: await generateLocalKey(), share, sid }));
+  await assert.rejects(openQuickUnlock({ sealed, localKey, share, sid: 'sid-2' }));
 });

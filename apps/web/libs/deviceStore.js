@@ -25,6 +25,7 @@ async function run(mode, fn) {
 export const kvGet = (k) => run('readonly', (s) => s.get(k));
 export const kvSet = (k, v) => run('readwrite', (s) => s.put(v, k));
 export const kvDel = (k) => run('readwrite', (s) => s.delete(k));
+export const kvKeys = () => run('readonly', (s) => s.getAllKeys());
 
 /** { deviceId, keyPair, name, fingerprint, status } */
 export const getDevice = () => kvGet('device');

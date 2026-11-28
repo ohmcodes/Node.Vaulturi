@@ -49,12 +49,41 @@ export function grantStepUp(ctx, sid) {
   return until;
 }
 
+/**
+ * Quick unlock: a random 32-byte share for this session. The web client seals the vault key with it
+ * plus a non-extractable browser key; the server hands it out again only after a valid TOTP
+ * (functions/auth.js quickUnlock). Stored encrypted; dies with the session.
+ */
+export function issueUnlockShare(ctx, sid) {
+  const share = randomToken(32);
+  const now = Date.now();
+  ctx.db
+    .prepare('UPDATE sessions SET unlock_share = ?, unlock_share_at = ?, last_active_at = ? WHERE id = ?')
+    .run(ctx.keys.encrypt(share, `quick-unlock/${sid}`), now, now, sid);
+  return share;
+}
+
+/** @returns {{ share:string, issuedAt:number } | null} */
+export function getUnlockShare(ctx, sid) {
+  const row = ctx.db.prepare('SELECT unlock_share, unlock_share_at FROM sessions WHERE id = ? AND revoked_at IS NULL').get(sid);
+  if (!row?.unlock_share) return null;
+  try {
+    return { share: ctx.keys.decrypt(row.unlock_share, `quick-unlock/${sid}`), issuedAt: row.unlock_share_at || 0 };
+  } catch {
+    return null;
+  }
+}
+
+export function wipeUnlockShare(ctx, sid) {
+  ctx.db.prepare('UPDATE sessions SET unlock_share = NULL WHERE id = ?').run(sid);
+}
+
 export function endStepUp(ctx, sid) {
   ctx.db.prepare('UPDATE sessions SET step_up_until = 0 WHERE id = ?').run(sid);
 }
 
 export function revokeSession(ctx, sid) {
-  ctx.db.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL').run(Date.now(), sid);
+  ctx.db.prepare('UPDATE sessions SET revoked_at = ?, unlock_share = NULL WHERE id = ? AND revoked_at IS NULL').run(Date.now(), sid);
   ctx.events?.emit('session_revoked', { sid });
 }
 

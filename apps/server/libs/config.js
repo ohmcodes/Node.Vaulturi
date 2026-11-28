@@ -59,6 +59,10 @@ export function loadConfig(overrides = null) {
     requireHttps: bool(env.REQUIRE_HTTPS, production),
     allowedIps: (env.ALLOWED_IPS || '').split(',').map((s) => s.trim()).filter(Boolean),
     revealWindowMs: int(env.REVEAL_WINDOW_MINUTES, 5) * 60_000,
+    // Quick unlock (2FA only after a web refresh) stops working after this much inactivity on the
+    // session, or this long after the full login, whichever comes first. Enforced by the server.
+    quickUnlockIdleMs: int(env.QUICK_UNLOCK_IDLE_MINUTES, 15) * 60_000,
+    quickUnlockMaxMs: int(env.QUICK_UNLOCK_MAX_HOURS, 12) * 3_600_000,
     accessTtlSec: int(env.ACCESS_TTL_MINUTES, 10) * 60,
     refreshTtlMs: int(env.REFRESH_TTL_DAYS, 14) * 86_400_000,
     logLevel: env.LOG_LEVEL || (production ? 'info' : 'debug'),

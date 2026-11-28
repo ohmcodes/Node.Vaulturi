@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { GENERATORS } from '@vaulturi/shared';
 import { useVault } from '../libs/vault.jsx';
-import { Field, StrengthMeter } from './ui.jsx';
+import { BackButton, Field, StrengthMeter } from './ui.jsx';
 
 const defaults = (g) => Object.fromEntries(g.options.map((o) => [o.key, o.default]));
 const make = (g, opts) => {
@@ -16,7 +16,7 @@ const make = (g, opts) => {
 // Strength only makes sense for things a person types as a password.
 const SHOW_STRENGTH = new Set(['password', 'passphrase', 'alnum', 'wifi']);
 
-export default function Generator() {
+export default function Generator({ onBack }) {
   const v = useVault();
   const [gid, setGid] = useState('password');
   const [opts, setOpts] = useState(() => Object.fromEntries(GENERATORS.map((g) => [g.id, defaults(g)])));
@@ -36,7 +36,7 @@ export default function Generator() {
 
   return (
     <>
-      <div className="head"><h2 style={{ margin: 0, fontSize: 18 }}>Generator</h2></div>
+      <div className="head"><BackButton onClick={onBack} /><h2 style={{ margin: 0, fontSize: 18 }}>Generator</h2></div>
       <div className="body stack">
         <div className="row wrap" role="tablist">
           {GENERATORS.map((x) => (

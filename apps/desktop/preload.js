@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('vaulturiDesktop', {
     ipcRenderer.on('vault:lock', h);
     return () => ipcRenderer.removeListener('vault:lock', h);
   },
+  readOtp: () => ipcRenderer.invoke('clip:readOtp'),
   getConfig: () => ipcRenderer.invoke('config:get'),
   setServerUrl: (url) => ipcRenderer.invoke('config:set', String(url)),
 });

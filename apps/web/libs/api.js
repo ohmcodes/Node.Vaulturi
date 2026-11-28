@@ -23,6 +23,9 @@ export function setSessionId(sid) {
 export function getSessionId() {
   return sessionId;
 }
+export function getAccessToken() {
+  return accessToken;
+}
 export function hasAccessToken() {
   return !!accessToken;
 }

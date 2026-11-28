@@ -91,7 +91,20 @@ whoever reaches it first.
 * Web: the refresh token lives in an `HttpOnly; SameSite=Strict; Secure` cookie scoped to
   `/api/auth`. The access token is kept in memory only, never in localStorage.
 * Apps: the refresh token lives in OS secure storage.
-* **Lock = sign out.** Unlocking again needs the master password + TOTP. Auto-lock triggers after
+* **Lock = sign out.** Unlocking again needs the master password + TOTP.
+* **Quick unlock (web, page refresh only).** At login the server gives the web client a random
+  32-byte share for that session (stored server-side encrypted with `SERVER_ENC_KEY`). The client
+  encrypts the raw vault key under the share, then under a NON-EXTRACTABLE AES key it keeps in
+  IndexedDB, and keeps the session id in `sessionStorage` (this tab only). After a refresh,
+  `POST /api/auth/quick-unlock` releases the share only for a valid, non-replayed TOTP. So the
+  server alone, or the browser profile alone, cannot open the vault key; both plus a TOTP can.
+  Lock, idle timeout (tracked across refreshes), logout and revocation delete the browser record,
+  and revoking the session wipes the share. A new tab needs the full login.
+  The server enforces its own limits too, so editing browser storage does not extend them: the
+  share is refused and wiped after `QUICK_UNLOCK_IDLE_MINUTES` (15) without an authenticated
+  request (a closed tab makes none) and `QUICK_UNLOCK_MAX_HOURS` (12) after the full login.
+  Trade-off: within those limits, someone with the computer's browser profile and your current
+  TOTP could unlock without the master password (a restored browser session included). Auto-lock triggers after
   inactivity (default 5 min), when the OS locks or sleeps (desktop), or after 30 s in the
   background (mobile).
 

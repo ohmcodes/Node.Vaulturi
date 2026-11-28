@@ -7,7 +7,7 @@ import { GET, POST } from '../libs/api.js';
 import { getProfile, saveProfile, forgetDevice } from '../libs/deviceStore.js';
 import { detectAndParse } from '../libs/importers.js';
 import { useVault } from '../libs/vault.jsx';
-import { Field, OtpInput, PasswordInput, StrengthMeter, errMsg, downloadText, emergencyKitText } from './ui.jsx';
+import { BackButton, Field, OtpInput, PasswordInput, StrengthMeter, errMsg, downloadText, emergencyKitText } from './ui.jsx';
 import { copyText } from '../libs/clipboard.js';
 import { estimateEntropy } from '@vaulturi/shared';
 
@@ -263,10 +263,10 @@ function ThisDevice() {
   );
 }
 
-export default function Settings() {
+export default function Settings({ onBack }) {
   return (
     <>
-      <div className="head"><h2 style={{ margin: 0, fontSize: 18 }}>Settings</h2></div>
+      <div className="head"><BackButton onClick={onBack} /><h2 style={{ margin: 0, fontSize: 18 }}>Settings</h2></div>
       <div className="body">
         <Preferences />
         <CustomCategories />

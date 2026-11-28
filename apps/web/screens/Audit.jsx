@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { GET } from '../libs/api.js';
 import { useVault } from '../libs/vault.jsx';
+import { BackButton } from './ui.jsx';
 
 const LABELS = {
   setup_completed: 'Vault created',
@@ -11,6 +12,9 @@ const LABELS = {
   logout: 'Signed out / locked',
   step_up: '2FA step-up (secrets unlocked)',
   step_up_failed: 'Failed 2FA step-up',
+  quick_unlock: 'Unlocked with 2FA after a refresh',
+  quick_unlock_failed: 'Failed 2FA unlock after a refresh',
+  quick_unlock_expired: '2FA unlock refused (idle or too old)',
   item_created: 'Item created',
   item_updated: 'Item updated',
   item_trashed: 'Item moved to trash',
@@ -34,7 +38,7 @@ const LABELS = {
 };
 const BAD = /failed|bad|reuse/;
 
-export default function Audit() {
+export default function Audit({ onBack }) {
   const v = useVault();
   const [events, setEvents] = useState([]);
   const [chain, setChain] = useState(null);
@@ -52,6 +56,7 @@ export default function Audit() {
   return (
     <>
       <div className="head">
+        <BackButton onClick={onBack} />
         <h2 style={{ margin: 0, fontSize: 18 }}>Activity log</h2>
         <span className="spacer" />
         {chain && <span className={`badge ${chain.ok ? 'ok' : 'bad'}`}>{chain.ok ? `Hash chain intact (${chain.count})` : `Chain broken at #${chain.brokenAt}`}</span>}

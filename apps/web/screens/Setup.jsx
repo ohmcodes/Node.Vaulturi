@@ -10,6 +10,7 @@ import { POST, ApiError } from '../libs/api.js';
 import { saveDevice, saveProfile, detectPlatform, defaultDeviceName } from '../libs/deviceStore.js';
 import { Logo, Field, OtpInput, PasswordInput, StrengthMeter, errMsg, downloadText, emergencyKitText } from './ui.jsx';
 import { copyText } from '../libs/clipboard.js';
+import { rememberSession } from '../libs/quickUnlock.js';
 
 const STEPS = ['Token', 'Account', 'Emergency Kit', '2FA', 'Recovery'];
 
@@ -86,6 +87,7 @@ export default function Setup({ appName, onDone }) {
       );
       await saveDevice({ deviceId: r.deviceId, keyPair, name: deviceName, status: 'approved' });
       await saveProfile({ username, secretKey: rememberSk ? secretKey : undefined });
+      await rememberSession({ sid: r.sid, share: r.unlockShare, encKey, wrappedVaultKey: wrapped });
       setResult({ ...r, key, wrappedVaultKey: wrapped, kdf: { salt, params: KDF_DEFAULTS } });
       setStep(4);
     });
@@ -104,7 +106,7 @@ export default function Setup({ appName, onDone }) {
           <form className="stack" onSubmit={(e) => { e.preventDefault(); run(async () => { setBegin(await POST('/api/setup/begin', { deploymentToken: token.trim() }, { auth: false })); setStep(1); }); }}>
             <h2>First-time setup</h2>
             <p className="muted">
-              Paste the <b>deployment token</b> from your server's <code>.env</code> (<code>DEPLOYMENT_TOKEN</code>). Setup can run only once.
+              Paste the <b>deployment token</b> (<code>DEPLOYMENT_TOKEN</code>). Docker: run <code>docker compose exec vaulturi node apps/server/bin/setup-token.js</code> on the server. Otherwise it is in the server's <code>.env</code>. Setup can run only once.
               After the owner account exists, this page is disabled for good.
             </p>
             <Field label="Deployment token">

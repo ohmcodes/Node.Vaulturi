@@ -46,7 +46,18 @@ The Secret Key is the second half of your encryption key. The server never has i
 2. Each browser or app sign-in is bound to an approved device. If the device is new, see section 8, "Approving a new device."
 3. Signing in does not replay any past 2FA code. Each code works once.
 
-Locking the vault signs you out. To unlock, sign in again.
+**Refreshing the page** keeps you signed in: the same tab asks only for your 2FA code ("Still signed in on this tab"). The full sign-in with your master password comes back when you:
+
+- open the vault in a new tab or after closing the browser,
+- press **Lock**, or the vault locks itself after inactivity (also counted across refreshes),
+- refresh more than 15 minutes after the tab was last used, or 12 hours after signing in,
+- sign out, or the session is revoked from another device.
+
+**Use master password instead** on the 2FA screen ends that session and shows the full sign-in.
+
+**2FA auto-paste:** when you click a 2FA field and your clipboard holds a 6-digit code (copied from your authenticator app), it is filled in for you, and on the unlock and step-up screens submitted (a code is submitted automatically only once, so a stale one can't lock you out). The browser may ask once for permission to read the clipboard. Typing still works.
+
+**Back button:** on a phone or a narrow window, every screen (generator, devices, activity log, trash, settings, item, editor) has a ← button at the top left to go back to the list.
 
 ## 3. Your vault
 

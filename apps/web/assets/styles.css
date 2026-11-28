@@ -183,7 +183,9 @@ table.grid th { font-size: 12px; color: var(--muted); font-weight: 500; }
 
 /* ---------- responsive ---------- */
 .mobile-only { display: none; }
+.narrow-only { display: none; }
 @media (max-width: 1000px) {
+  .narrow-only { display: inline-flex; }
   .shell { grid-template-columns: 200px 1fr; }
   .shell.detail .list { display: none; }
   .shell:not(.detail) .main { display: none; }

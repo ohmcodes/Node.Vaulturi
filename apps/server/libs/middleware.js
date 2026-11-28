@@ -83,13 +83,15 @@ export const requireAuth = (ctx) => async (req, _res, next) => {
   }
   const s = ctx.db
     .prepare(
-      `SELECT s.id, s.device_id, s.step_up_until, s.expires_at, s.revoked_at, d.status
+      `SELECT s.id, s.device_id, s.step_up_until, s.expires_at, s.revoked_at, s.last_active_at, d.status
        FROM sessions s JOIN devices d ON d.id = s.device_id WHERE s.id = ?`,
     )
     .get(claims.sid);
   if (!s || s.revoked_at || s.expires_at < Date.now() || s.device_id !== claims.did) return next(unauthorized('session_revoked'));
   if (s.status !== 'approved') return next(unauthorized('device_not_approved'));
-  req.auth = { sid: s.id, deviceId: s.device_id, stepUpUntil: s.step_up_until };
+  // lastActiveAt is the value BEFORE this request, so quick unlock can check the idle limit.
+  req.auth = { sid: s.id, deviceId: s.device_id, stepUpUntil: s.step_up_until, lastActiveAt: s.last_active_at || 0 };
+  ctx.db.prepare('UPDATE sessions SET last_active_at = ? WHERE id = ?').run(Date.now(), s.id);
   next();
 };
 

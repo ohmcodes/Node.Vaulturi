@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { getCategory, totpCode } from '@vaulturi/shared';
 import { useVault } from '../libs/vault.jsx';
-import { Icon, useCountdown, downloadText } from './ui.jsx';
+import { BackButton, Icon, useCountdown, downloadText } from './ui.jsx';
 
 function TotpLive({ secret, onCopy }) {
   const [state, setState] = useState(null);
@@ -158,7 +158,7 @@ export default function ItemView({ item, onEdit, onClose }) {
   return (
     <>
       <div className="head">
-        <button className="btn ghost mobile-only" onClick={onClose}>←</button>
+        <BackButton onClick={onClose} />
         <div className="avatar"><Icon name={cat.icon} /></div>
         <div style={{ minWidth: 0 }}>
           <h2 style={{ margin: 0, fontSize: 18 }}>{m.title}</h2>

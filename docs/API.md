@@ -88,7 +88,7 @@ Limits apply per client IP. They are disabled with `RATE_LIMIT=false`.
 | Endpoint group | Limit |
 | --- | --- |
 | `/api/setup/begin`, `/api/setup/complete` | 10 requests per 15 minutes (shared) |
-| `/api/auth/prelogin`, `/challenge`, `/login`, `/step-up` | 30 requests per 15 minutes (shared) |
+| `/api/auth/prelogin`, `/challenge`, `/login`, `/step-up`, `/quick-unlock` | 30 requests per 15 minutes (shared) |
 | `/api/auth/refresh` | 30 requests per minute |
 | `/api/devices/enroll` | 10 requests per hour |
 | `/api/devices/status` | 60 requests per minute |
@@ -224,11 +224,12 @@ Response `200`:
   "refreshToken": "only when client is app",
   "vault": { "wrappedVaultKey": "v1....", "kdf": { "salt": "...", "params": { } } },
   "usedRecovery": false,
-  "recoveryCodesLeft": 10
+  "recoveryCodesLeft": 10,
+  "unlockShare": "43 base64url chars, only when client is web"
 }
 ```
 
-`revealUntil` is `0` when no reveal window is active. A login starts with a reveal window. Errors: `423 locked`, `401 bad_challenge`, `403 device_not_approved`, `401 invalid_credentials`. The bad-signature case returns the same generic error. Each failed password or 2FA check counts toward lockout.
+`unlockShare` is the server half of quick unlock (see `POST /api/auth/quick-unlock`). `/api/setup/complete` returns it too for web clients. `revealUntil` is `0` when no reveal window is active. A login starts with a reveal window. Errors: `423 locked`, `401 bad_challenge`, `403 device_not_approved`, `401 invalid_credentials`. The bad-signature case returns the same generic error. Each failed password or 2FA check counts toward lockout.
 
 ### `POST /api/auth/refresh`
 
@@ -261,6 +262,20 @@ Body: `{ "otp": "123456" }`
 Response `200`: `{ "revealUntil": 1764200000000 }`
 
 Grants a new reveal window for the current session. Errors: `401 bad_otp`, `423 locked`.
+
+### `POST /api/auth/quick-unlock`
+
+Auth required (web: get an access token first with `POST /api/auth/refresh` and the tab's `sid`). Rate limited (shared login group).
+
+Body: `{ "otp": "123456" }`
+
+Response `200`:
+
+```json
+{ "share": "base64url", "revealUntil": 1764200000000, "vault": { "wrappedVaultKey": "v1....", "kdf": { "salt": "...", "params": { } } } }
+```
+
+2FA-only unlock of the **same** session after a web page refresh. The share was issued at login and is stored encrypted with `SERVER_ENC_KEY`. It is useless alone: the client sealed the vault key with it and a non-extractable browser key (`sealVaultKeyForQuickUnlock` in `@vaulturi/crypto`). Same TOTP, replay and lockout rules as step-up, and it opens a reveal window. Audited as `quick_unlock` / `quick_unlock_failed`. The server refuses (and wipes the share) before checking the code when the session had no authenticated request for `QUICK_UNLOCK_IDLE_MINUTES` or the share is older than `QUICK_UNLOCK_MAX_HOURS` (audited as `quick_unlock_expired`). Every authenticated request refreshes the idle clock. Errors: `401 bad_otp`, `401 quick_unlock_unavailable` (app session, revoked or expired: sign in with the master password), `423 locked`.
 
 ### `POST /api/auth/step-down`
 
