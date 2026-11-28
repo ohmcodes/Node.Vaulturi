@@ -1,0 +1,130 @@
+# Developer guideline: why the code is the way it is
+
+This is the "copilot" document. It explains the reasoning behind the non-obvious decisions, so
+future changes don't quietly undo a security property or add technical debt. Read it before
+touching `packages/crypto`, `apps/server/functions/auth.js`, `sessions.js`, or the web
+`libs/vault.jsx`.
+
+---
+
+## Golden rules
+
+1. **The server must never need plaintext.** If a feature seems to require the server to read
+   item content (server-side search, sharing, "breach check" on passwords), it has to run on the
+   client, or the design changes. Never send decrypted data to the server "just for this one thing".
+2. **Crypto changes need a test vector.** `packages/crypto/test/crypto.test.js` has a
+   known-answer test. If your change alters its output, every existing vault becomes unreadable.
+   Version the scheme instead (`v2` envelope prefix, `/v2` HKDF info strings) and keep v1 decrypt.
+3. **AAD strings come from `aad.*` only** (`packages/crypto/src/aead.js`). Building them by hand in
+   a client means one typo gives you "decryption failed" for some items.
+4. **Every route validates with a zod schema from `functions/schemas.js`.** Routes stay thin.
+   Logic goes in `/functions`, infrastructure in `/libs`.
+5. **Sensitive endpoints sit behind `requireStepUp`.** If you add something that exposes secret
+   ciphertext or changes trust (devices, keys, export), add step-up and an `audit()` call.
+6. **Never log request bodies, tokens or query strings.** The access log captures the path
+   before routing on purpose.
+
+## Decisions and their reasons
+
+### Why a Secret Key in addition to the master password?
+Users pick weak passwords. With the Secret Key mixed in through HKDF, a stolen database is useless
+without the 128-bit key that never leaves the user's devices. This is the property that matters
+most for a self-hosted server you can't watch 24/7. The cost is UX, since you need the Emergency
+Kit for a new device. We soften that by optionally remembering the key on trusted devices.
+
+### Why split items into `meta` and `secret`?
+* Search needs titles and usernames decrypted on the client. Decrypting every password at unlock
+  would put all secrets in memory at once.
+* It lets the **server enforce** the 2FA reveal window. The secret ciphertext is simply not
+  handed out without a recent TOTP, so a stolen session token can list your vault but cannot bulk
+  download secrets.
+* `meta.secretFields` (names only) lets the UI show masked rows without fetching secrets.
+
+### Why does Argon2 get the salt as text?
+`react-native-argon2` only accepts string salts. To produce identical keys on every platform, the
+salt is 16 random bytes encoded as base64url, and Argon2 receives the ASCII bytes of that string.
+The entropy is unchanged.
+
+### Why is lock the same as logout?
+A "soft lock" that keeps the session would need the vault key cached somewhere (memory or storage)
+or a password-only unlock without 2FA. Both weaken the model. Signing out on lock keeps it simple
+and strong. Unlock costs about one second of Argon2 plus a TOTP code. If this becomes annoying,
+the right next step is **passkeys** (WebAuthn PRF), not caching keys.
+
+### Why `node:sqlite` instead of better-sqlite3 or Postgres?
+Single owner, small data, and no native build step on Windows or Alpine. The DB file is the whole
+state, which makes backups a single `VACUUM INTO`. Migrations are an append-only array in
+`libs/db.js`. Never edit an old migration; add a new one.
+
+### Why a custom TOTP implementation on the server?
+It is about 40 lines on `node:crypto`, with explicit ±1 window and replay protection (we store
+the last accepted time step). A library would add API churn for no gain. The RFC 6238 test vectors
+in `packages/shared/test` cover the client copy.
+
+### Why EdDSA JWT + DB session check?
+A JWT alone can't be revoked. A DB session alone means a lookup anyway. We do both: the JWT gives
+cheap signature validation and claims, and the session row gives instant revocation (device
+revoked, password changed, refresh reuse). With one user, the lookup costs nothing.
+
+### Why refresh tokens in cookies for web but in the body for apps?
+An httpOnly cookie keeps the long-lived token away from JavaScript (and XSS). Native apps have
+real secure storage and no cookie jar we trust, so they get it in the body. The server picks the
+mode via `client: 'web' | 'app'`.
+
+### Why the `x-vaulturi-client` header?
+It is cheap CSRF protection. Browsers cannot add custom headers to cross-site requests without a
+preflight, and we never answer preflights with CORS headers.
+
+### Why does the desktop app load the vault from the server instead of bundling the UI?
+It keeps one origin, so no CORS, the same cookies and the same CSP, and you deploy updates once.
+The trade-off is that a compromised server can serve malicious JS, which is the same as the web
+app (documented in SECURITY.md). A future hardening step is to bundle `apps/web/dist` into the
+Electron app and talk to the API cross-origin with a pinned origin.
+
+### Why is the audit log hash-chained?
+Triggers already block `UPDATE`/`DELETE`, but someone with file access could still edit the
+SQLite file. The chain makes such edits detectable (`/api/vault/audit/verify`).
+
+### Why the 60-second, memory-only Clip Relay?
+Cross-device copy is a feature, and a store of clipboard history would be a liability. The
+payload is encrypted with the vault key, so the server only forwards ciphertext. The last clip is
+held for 60 s so a phone that reconnects slightly late still gets it.
+
+## Folder conventions
+
+```
+apps/server/index.js        thin entry: config -> context -> app -> listen
+apps/server/libs/           infrastructure (db, config, crypto, tokens, middleware, ws, logger)
+apps/server/functions/      business logic, pure-ish, takes ctx
+apps/server/routes/         HTTP wiring only: limiter -> auth -> stepUp -> validate -> function
+apps/web/screens/           React screens (one per view) + ui.jsx primitives
+apps/web/libs/              api client, vault state, device store, importers, socket
+packages/crypto|shared      code shared by all clients and the server
+```
+
+`ctx` = `{ cfg, log, db, keys, tokens, events, pending }` is passed everywhere instead of
+singletons, which is why tests can build isolated in-memory servers in a few lines
+(`apps/server/test/helpers.js`).
+
+## Adding things safely
+
+**A new category:** add it to `CATEGORIES` in `packages/shared/src/categories.js` with
+`secret: true` on sensitive fields. The web, desktop and mobile UIs render it automatically.
+
+**A new endpoint:**
+1. Schema in `functions/schemas.js`.
+2. Logic in `functions/<area>.js`, plus `audit()` if it touches secrets or trust.
+3. Route in `routes/<area>.js` with the right `requireAuth` / `requireStepUp` / limiter.
+4. A test in `apps/server/test/`.
+5. Document it in `docs/API.md`.
+
+**A new client feature that needs secrets:** use `vault.reveal(id)`. It handles step-up
+automatically through the API handler, and it does not cache revealed values beyond the reveal
+window.
+
+## Things that look like bugs but aren't
+
+* Login with the same TOTP code twice fails, even within 30 s. That is replay protection.
+* `prelogin` returns a salt for unknown usernames. That decoy prevents username enumeration.
+* You can't revoke the device you're using. Use Lock or sign out, or revoke it from another device.
+* Changing the master password signs out every other device. That is intentional.

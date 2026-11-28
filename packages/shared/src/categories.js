@@ -1,0 +1,158 @@
+// Built-in categories and their field schemas.
+//
+// Every item is split into two encrypted parts:
+//   meta   - safe-to-list fields (title, username, url, host...). Decrypted after unlock for search.
+//   secret - sensitive fields (passwords, keys, tokens, notes). Only delivered by the server after a
+//            fresh TOTP step-up, and decrypted on demand.
+// A field's `secret: true` decides which part it lands in.
+// type 'codes' is a multi-line secret (2FA backup codes) that can also be filled from a .txt file.
+
+/** @typedef {{ key:string, label:string, type:'text'|'password'|'url'|'textarea'|'codes'|'number'|'totp'|'email', secret?:boolean, copy?:boolean }} Field */
+
+/** @type {Array<{ id:string, label:string, icon:string, fields:Field[] }>} */
+export const CATEGORIES = [
+  {
+    id: 'login',
+    label: 'Logins',
+    icon: 'key',
+    fields: [
+      { key: 'username', label: 'Username / email', type: 'text', copy: true },
+      { key: 'url', label: 'Website', type: 'url' },
+      { key: 'password', label: 'Password', type: 'password', secret: true, copy: true },
+      { key: 'totp', label: '2FA secret (TOTP)', type: 'totp', secret: true },
+      { key: 'backupCodes', label: 'Backup codes', type: 'codes', secret: true, copy: true },
+    ],
+  },
+  {
+    id: 'social',
+    label: 'Social Media',
+    icon: 'users',
+    fields: [
+      { key: 'platform', label: 'Platform', type: 'text' },
+      { key: 'username', label: 'Handle / email', type: 'text', copy: true },
+      { key: 'url', label: 'Profile URL', type: 'url' },
+      { key: 'password', label: 'Password', type: 'password', secret: true, copy: true },
+      { key: 'totp', label: '2FA secret (TOTP)', type: 'totp', secret: true },
+      { key: 'recoveryCodes', label: 'Backup / recovery codes', type: 'codes', secret: true, copy: true },
+    ],
+  },
+  {
+    id: 'server',
+    label: 'Servers',
+    icon: 'server',
+    fields: [
+      { key: 'host', label: 'Host / IP', type: 'text', copy: true },
+      { key: 'port', label: 'Port', type: 'number' },
+      { key: 'username', label: 'User', type: 'text', copy: true },
+      { key: 'provider', label: 'Provider', type: 'text' },
+      { key: 'password', label: 'Password', type: 'password', secret: true, copy: true },
+      { key: 'sshKey', label: 'SSH private key', type: 'textarea', secret: true, copy: true },
+      { key: 'rootPassword', label: 'Root / sudo password', type: 'password', secret: true, copy: true },
+    ],
+  },
+  {
+    id: 'remote',
+    label: 'Remote Access',
+    icon: 'remote',
+    fields: [
+      { key: 'app', label: 'App (RustDesk, AnyDesk, TeamViewer, RDP, VNC...)', type: 'text' },
+      { key: 'remoteId', label: 'Remote ID / address', type: 'text', copy: true },
+      { key: 'username', label: 'User', type: 'text', copy: true },
+      { key: 'idServer', label: 'ID / relay server', type: 'text', copy: true },
+      { key: 'password', label: 'Password', type: 'password', secret: true, copy: true },
+      { key: 'unattendedPassword', label: 'Unattended / permanent password', type: 'password', secret: true, copy: true },
+      { key: 'serverKey', label: 'Server key', type: 'textarea', secret: true, copy: true },
+    ],
+  },
+  {
+    id: 'apikey',
+    label: 'API Keys & Secrets',
+    icon: 'code',
+    fields: [
+      { key: 'service', label: 'Service', type: 'text' },
+      { key: 'keyId', label: 'Key ID / client ID', type: 'text', copy: true },
+      { key: 'environment', label: 'Environment', type: 'text' },
+      { key: 'secret', label: 'Secret', type: 'password', secret: true, copy: true },
+    ],
+  },
+  {
+    id: 'token',
+    label: 'Tokens & JWT',
+    icon: 'ticket',
+    fields: [
+      { key: 'issuer', label: 'Issuer / service', type: 'text' },
+      { key: 'expires', label: 'Expires', type: 'text' },
+      { key: 'scopes', label: 'Scopes', type: 'text' },
+      { key: 'token', label: 'Token', type: 'textarea', secret: true, copy: true },
+      { key: 'refreshToken', label: 'Refresh token', type: 'textarea', secret: true, copy: true },
+    ],
+  },
+  {
+    id: 'database',
+    label: 'Databases',
+    icon: 'database',
+    fields: [
+      { key: 'engine', label: 'Engine', type: 'text' },
+      { key: 'host', label: 'Host', type: 'text', copy: true },
+      { key: 'port', label: 'Port', type: 'number' },
+      { key: 'database', label: 'Database', type: 'text', copy: true },
+      { key: 'username', label: 'User', type: 'text', copy: true },
+      { key: 'password', label: 'Password', type: 'password', secret: true, copy: true },
+      { key: 'connectionString', label: 'Connection string', type: 'textarea', secret: true, copy: true },
+    ],
+  },
+  {
+    id: 'wifi',
+    label: 'Wi-Fi',
+    icon: 'wifi',
+    fields: [
+      { key: 'ssid', label: 'SSID', type: 'text', copy: true },
+      { key: 'security', label: 'Security', type: 'text' },
+      { key: 'password', label: 'Password', type: 'password', secret: true, copy: true },
+    ],
+  },
+  {
+    id: 'note',
+    label: 'Secure Notes',
+    icon: 'note',
+    fields: [{ key: 'body', label: 'Note', type: 'textarea', secret: true, copy: true }],
+  },
+];
+
+const BY_ID = new Map(CATEGORIES.map((c) => [c.id, c]));
+
+/**
+ * Resolve a category by id, including user-defined custom categories (stored in the encrypted
+ * settings blob). Custom categories reuse a base category's fields.
+ */
+export function getCategory(id, customCategories = []) {
+  if (BY_ID.has(id)) return BY_ID.get(id);
+  const custom = customCategories.find((c) => c.id === id);
+  if (custom) {
+    const base = BY_ID.get(custom.base) || BY_ID.get('login');
+    return { ...base, id: custom.id, label: custom.label, icon: custom.icon || base.icon, custom: true };
+  }
+  return BY_ID.get('login');
+}
+
+/** Split a flat form object into { meta, secret } according to the category schema. */
+export function splitFields(categoryId, values, customCategories = []) {
+  const cat = getCategory(categoryId, customCategories);
+  const meta = { category: categoryId, title: values.title || 'Untitled', tags: values.tags || [], favorite: !!values.favorite };
+  const secret = { notes: values.notes || '' };
+  for (const f of cat.fields) {
+    const v = values[f.key];
+    if (v === undefined || v === '') continue;
+    (f.secret ? secret : meta)[f.key] = v;
+  }
+  // Names (not values) of the secret fields that are filled, so the UI can show masked rows
+  // without fetching the secret part. Lives inside the encrypted meta blob.
+  meta.secretFields = Object.keys(secret).filter((k) => k !== 'notes' || secret.notes);
+  if (Array.isArray(values.customFields)) {
+    // Extra user fields: [{ label, value, secret }]
+    meta.customFields = values.customFields.filter((f) => !f.secret).map(({ label, value }) => ({ label, value }));
+    secret.customFields = values.customFields.filter((f) => f.secret).map(({ label, value }) => ({ label, value }));
+    if (secret.customFields.length) meta.secretFields.push('customFields');
+  }
+  return { meta, secret };
+}

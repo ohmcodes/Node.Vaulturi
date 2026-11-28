@@ -1,0 +1,41 @@
+{
+  "name": "@vaulturi/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vaulturi desktop app (hardened Electron shell around your self-hosted vault)",
+  "main": "main.js",
+  "type": "commonjs",
+  "author": "ohmcodes",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.ohmcodes.vaulturi",
+    "productName": "Vaulturi",
+    "files": [
+      "main.js",
+      "preload.js",
+      "libs/**",
+      "screens/**",
+      "assets/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

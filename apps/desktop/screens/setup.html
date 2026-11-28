@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Connect to your vault</title>
+    <link rel="stylesheet" href="../assets/setup.css" />
+  </head>
+  <body>
+    <main class="card">
+      <h1>Connect to your vault</h1>
+      <p>Enter the address of your self-hosted Vaulturi server. Use the same address you open in the browser.</p>
+      <form id="f">
+        <label for="url">Server address</label>
+        <input id="url" type="url" placeholder="https://vault.example.com" required autofocus spellcheck="false" />
+        <p id="err" class="err" role="alert"></p>
+        <button type="submit">Connect</button>
+      </form>
+      <p class="hint">This device then asks to join your vault. Approve it from a trusted device, or with your deployment token + 2FA code.</p>
+    </main>
+    <script src="./setup.js"></script>
+  </body>
+</html>

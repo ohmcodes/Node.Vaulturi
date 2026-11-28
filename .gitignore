@@ -155,3 +155,17 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# --- Vaulturi ---
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-wal
+*.db-shm
+dist/
+release/
+apps/mobile/.expo/
+apps/mobile/android/
+apps/mobile/ios/

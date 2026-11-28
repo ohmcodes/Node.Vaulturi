@@ -1,0 +1,28 @@
+{
+  "name": "@vaulturi/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@vaulturi/crypto": "0.1.0",
+    "@vaulturi/shared": "0.1.0",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "hash-wasm": "^4.13.0",
+    "helmet": "^8.3.0",
+    "jose": "^6.2.18",
+    "pino": "^10.4.0",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
+  }
+}
