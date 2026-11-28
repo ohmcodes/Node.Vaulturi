@@ -243,15 +243,20 @@ The mobile app sends `x-vaulturi-client: mobile` on every request and uses `Argo
 
 ```bash
 grep -c sse4_1 /proc/cpuinfo    # 0 means no SSE4.1
+grep -c ssse3 /proc/cpuinfo     # 0 means no SSSE3 either
 ```
 
-Only the **build** needs SIMD. The running server does not: its Argon2id (hash-wasm) works without SIMD. The Dockerfile runs `deploy/scripts/check-wasm-simd.cjs` first and stops with these options:
+Only the **build** needs SIMD. The running server does not: its Argon2id (hash-wasm) works without SIMD.
+
+**Built-in fallback:** the Dockerfile runs Vite as `node --wasm-simd-ssse3-codegen .../vite.js build`. That V8 flag lets Wasm SIMD fall back to SSSE3, so CPUs with SSSE3 but no SSE4.1 build normally. The flag is rejected in `NODE_OPTIONS`, which is why the Dockerfile calls `node` directly instead of `npm run build`. To build locally on such a CPU, run the same from `apps/web`: `node --wasm-simd-ssse3-codegen ../../node_modules/vite/bin/vite.js build`.
+
+If the CPU has no SSSE3 either (Proxmox `kvm64`/`qemu64`), `deploy/scripts/check-wasm-simd.cjs` stops the build with these options:
 
 1. **Use the prebuilt image.** `.github/workflows/docker.yml` builds `ghcr.io/<owner>/vaulturi` for amd64 and arm64 on GitHub's runners (on pushes to `main`, `v*` tags, or a manual run). On the server, run `docker compose pull && docker compose up -d`. If the package is private, run `docker login ghcr.io` first with a token that has `read:packages`, or make the package public in GitHub. `VAULTURI_IMAGE` in `.env` overrides the image name.
 2. **Build elsewhere and copy:** `docker build -t ghcr.io/ohmcodes/vaulturi:latest .` on your PC, then `docker save ghcr.io/ohmcodes/vaulturi:latest | ssh server docker load`.
 3. **Fix the VM:** in Proxmox, set the VM's CPU type to `host` (or `x86-64-v2` or newer) and restart the VM.
 
-You can reproduce the failure on any machine: `node --no-enable-sse4-1 deploy/scripts/check-wasm-simd.cjs`.
+You can reproduce this on any machine: `node --no-enable-sse4-1 --wasm-simd-ssse3-codegen deploy/scripts/check-wasm-simd.cjs` passes (SSSE3 fallback), and adding `--no-enable-ssse3` makes it fail.
 
 ## 11. Release checklist
 

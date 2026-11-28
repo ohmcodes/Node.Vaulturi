@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Docker build now works on CPUs with SSSE3 but no SSE4.1: Vite runs under `node --wasm-simd-ssse3-codegen`, so Wasm SIMD falls back to SSSE3 instead of failing with `Wasm SIMD unsupported`.
 - Docker build on hosts whose CPU lacks WebAssembly SIMD (no SSE4.1, e.g. Proxmox/KVM VMs with the generic `kvm64` CPU type) now stops at once with an explanation instead of a Vite `Wasm SIMD unsupported` stack trace. A new workflow (`.github/workflows/docker.yml`) publishes a prebuilt amd64/arm64 image to `ghcr.io`, and `docker-compose.yaml` can pull it (`docker compose pull`), so such hosts don't need to build at all.
 - Copy buttons now work on non-HTTPS origins (for example `http://192.168.x.x` on a LAN) and in embedded browsers that deny the Clipboard API, through an `execCommand('copy')` fallback. Automatic clipboard clearing is best effort there.
 - Item details stay readable in narrow windows: labels move above values and action buttons wrap.

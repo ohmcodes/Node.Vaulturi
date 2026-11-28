@@ -65,7 +65,7 @@ Point your DNS record at the host and open ports 80 and 443. Caddy obtains the c
 
 Backups: `npm run backup` writes a consistent copy of the database to `vaulturi-data/backups/`. The backup contains the encrypted 2FA seed, so store it privately.
 
-Small server or old CPU? If the build fails with `Wasm SIMD unsupported`, skip building there and use the prebuilt image: `docker compose pull && docker compose up -d`. It is published to `ghcr.io` by `.github/workflows/docker.yml`. See [DEVELOPER.md](docs/DEVELOPER.md#docker-build-fails-with-wasm-simd-unsupported).
+Small server or old CPU? The Dockerfile already falls back to SSSE3 when the CPU has no SSE4.1. If the build still fails with `Wasm SIMD unsupported`, skip building there and use the prebuilt image: `docker compose pull && docker compose up -d`. It is published to `ghcr.io` by `.github/workflows/docker.yml`. See [DEVELOPER.md](docs/DEVELOPER.md#docker-build-fails-with-wasm-simd-unsupported).
 
 ## Desktop (Windows)
 

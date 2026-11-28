@@ -3,7 +3,7 @@
 #   edit .env: PUBLIC_ORIGIN=https://<your domain>, VAULT_DOMAIN=<your domain>
 #   docker compose up -d --build                  # build the image on this machine
 #   docker compose pull && docker compose up -d   # or use the prebuilt image from ghcr.io
-#                                                 # (needed on CPUs without SSE4.1, see docs/DEVELOPER.md)
+#                                                 # (needed on CPUs without SSSE3, see docs/DEVELOPER.md)
 services:
   vaulturi:
     build: .

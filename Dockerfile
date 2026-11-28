@@ -2,9 +2,11 @@
 # ---------- build the web client ----------
 FROM node:24-alpine AS build
 WORKDIR /app
-# Vite needs WebAssembly SIMD (SSE4.1 on x86). Fail early with a clear message on CPUs without it.
+# Vite needs WebAssembly SIMD. V8 normally wants SSE4.1 for it; --wasm-simd-ssse3-codegen lets it
+# fall back to SSSE3 (older CPUs, some VPS/NAS boxes). The flag is not allowed in NODE_OPTIONS, so
+# node runs Vite directly. Fail early with a clear message if even SSSE3 is missing (Proxmox kvm64).
 COPY deploy/scripts/check-wasm-simd.cjs /tmp/check-wasm-simd.cjs
-RUN node /tmp/check-wasm-simd.cjs
+RUN node --wasm-simd-ssse3-codegen /tmp/check-wasm-simd.cjs
 COPY package.json package-lock.json ./
 COPY packages/crypto/package.json packages/crypto/
 COPY packages/shared/package.json packages/shared/
@@ -14,7 +16,7 @@ COPY apps/desktop/package.json apps/desktop/
 RUN npm ci --workspace @vaulturi/web --workspace @vaulturi/server --include-workspace-root --ignore-scripts
 COPY packages packages
 COPY apps/web apps/web
-RUN npm run build -w @vaulturi/web
+RUN cd apps/web && node --wasm-simd-ssse3-codegen ../../node_modules/vite/bin/vite.js build
 
 # ---------- production dependencies only ----------
 FROM node:24-alpine AS deps

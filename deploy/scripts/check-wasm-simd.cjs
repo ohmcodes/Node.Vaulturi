@@ -1,5 +1,6 @@
 // Preflight for building the web client. Vite's import scanner (es-module-lexer) is WebAssembly
-// that needs Wasm SIMD, which V8 only enables when the CPU has SSE4.1 (x86) or NEON (ARM).
+// that needs Wasm SIMD, which V8 only enables when the CPU has SSE4.1 (x86) or NEON (ARM), or
+// SSSE3 when node runs with --wasm-simd-ssse3-codegen (the Dockerfile passes it).
 // Old CPUs and VMs with a generic CPU model (Proxmox/KVM "kvm64"/"qemu64") lack it, and the build
 // then dies with "Wasm SIMD unsupported". Fail early with an explanation instead.
 // The Vaulturi *server* does not need SIMD at runtime; only this build step does.
@@ -24,7 +25,8 @@ try {
 if (!ok) {
   console.error(`
   Cannot build the web client on this machine: the CPU (or the VM's virtual CPU) has no
-  WebAssembly SIMD support (x86 needs SSE4.1). Vite needs it at build time.
+  WebAssembly SIMD support (x86 needs SSE4.1, or SSSE3 with --wasm-simd-ssse3-codegen).
+  Vite needs it at build time.
 
   Options:
     1. Use the prebuilt image instead of building here:
