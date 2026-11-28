@@ -80,6 +80,21 @@ const MIGRATIONS = [
   `,
 ];
 
+/**
+ * One-time move of the pre-0.2.0 `./data` folder to the new default (`./vaulturi-data`).
+ * Runs before the database is opened, so the SQLite file and its -wal/-shm move together.
+ * Only acts when the new folder does not exist yet and the old one holds a Vaulturi database.
+ * @returns {{ from:string, to:string } | null}
+ */
+export function migrateLegacyDataDir(cfg) {
+  const { dataDir, legacyDataDir } = cfg;
+  if (cfg.dbFile || !legacyDataDir || path.resolve(legacyDataDir) === path.resolve(dataDir)) return null;
+  if (path.basename(dataDir) !== 'vaulturi-data') return null; // custom DATA_DIR: leave everything alone
+  if (fs.existsSync(dataDir) || !fs.existsSync(path.join(legacyDataDir, 'vaulturi.db'))) return null;
+  fs.renameSync(legacyDataDir, dataDir);
+  return { from: legacyDataDir, to: dataDir };
+}
+
 export function openDb(cfg) {
   let file = cfg.dbFile;
   if (!file) {

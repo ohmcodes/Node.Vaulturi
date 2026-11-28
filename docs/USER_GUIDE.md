@@ -295,7 +295,7 @@ No browser extension yet. Copy and paste, or use Clip Relay. An autofill extensi
 Not yet. Passkeys (WebAuthn) are planned.
 
 **Where is my data stored?**
-In the server's database file (`data/vaulturi.db` by default). It is encrypted at the item level. Back it up with the server operator's backup command.
+In the server's database file (`vaulturi-data/vaulturi.db` by default). It is encrypted at the item level. Back it up with the server operator's backup command.
 
 **What if I forget which device is which?**
 Open Devices. Each device shows its name, platform, last seen time and IP address. Rename devices to keep them clear.

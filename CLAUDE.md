@@ -13,7 +13,7 @@ Read `docs/GUIDELINE.md` before changing crypto, auth, sessions or vault state.
 ## Commands
 - `npm test`: all unit and API tests (must pass before any commit)
 - `npm run gen:secrets -- --write --dev`: local `.env`
-- `npm run build:web && npm start`: serve on http://localhost:8787
+- `npm run build:web && npm start`: serve on http://localhost:3016
 - `npm run dev:server` + `npm run dev:web`: Vite on :5173 proxying the API
 - `npm run desktop`: Electron against `VAULTURI_URL` or its saved config
 
@@ -22,7 +22,7 @@ Read `docs/GUIDELINE.md` before changing crypto, auth, sessions or vault state.
 - Any change to `packages/crypto` output needs a new versioned scheme. The known-answer test must keep passing.
 - Build AAD only through `aad.*` helpers.
 - New routes need a zod schema, the right `requireAuth`/`requireStepUp`, a rate limiter where public, `audit()` for secret/trust actions, and a test.
-- Never log bodies, tokens or query strings. Never commit `.env`, `data/` or real secrets (this repo is public).
+- Never log bodies, tokens or query strings. Never commit `.env`, `vaulturi-data/` (or the old `data/`) or real secrets (this repo is public).
 - Don't weaken CSP, CSRF header checks, cookie flags, Electron sandbox or contextIsolation.
 
 ## Docs to keep current with every change

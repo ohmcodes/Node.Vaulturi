@@ -21,7 +21,7 @@ const secrets = {
 const dev = {
   NODE_ENV: 'development',
   HOST: '127.0.0.1',
-  PUBLIC_ORIGIN: 'http://localhost:8787',
+  PUBLIC_ORIGIN: 'http://localhost:3016',
   TRUST_PROXY: '0',
   REQUIRE_HTTPS: 'false',
   LOG_LEVEL: 'debug',

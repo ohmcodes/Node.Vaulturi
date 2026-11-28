@@ -34,22 +34,22 @@ npm run build:web
 npm start
 ```
 
-Open http://localhost:8787 and follow the first-run setup. You need the `DEPLOYMENT_TOKEN` value, which is in your `.env` file. Setup is disabled for good after the owner account exists.
+Open http://localhost:3016 and follow the first-run setup. You need the `DEPLOYMENT_TOKEN` value, which is in your `.env` file. Setup is disabled for good after the owner account exists.
 
 Development mode with hot reload:
 
 ```bash
-npm run dev:server     # API on http://127.0.0.1:8787
+npm run dev:server     # API on http://127.0.0.1:3016
 npm run dev:web        # web app on http://localhost:5173 (proxies /api and /ws)
 ```
 
-Run the test suite (38 tests across crypto, shared and server, including the WebSocket relay and security regressions):
+Run the test suite (40 tests across crypto, shared and server, including the WebSocket relay and security regressions):
 
 ```bash
 npm test
 ```
 
-Never commit `.env`, the `data/` folder or any file that contains real secrets. Losing `SERVER_ENC_KEY` breaks 2FA for the owner, so back up `.env` somewhere private.
+Never commit `.env`, the `vaulturi-data/` folder or any file that contains real secrets. Losing `SERVER_ENC_KEY` breaks 2FA for the owner, so back up `.env` somewhere private.
 
 ## Production deployment (Docker + Caddy)
 
@@ -63,9 +63,9 @@ docker compose up -d --build
 
 Point your DNS record at the host and open ports 80 and 443. Caddy obtains the certificate. See [deploy/Caddyfile](deploy/Caddyfile).
 
-Backups: `npm run backup` writes a consistent copy of the database to `data/backups/`. The backup contains the encrypted 2FA seed, so store it privately.
+Backups: `npm run backup` writes a consistent copy of the database to `vaulturi-data/backups/`. The backup contains the encrypted 2FA seed, so store it privately.
 
-Note: the Docker image has not been built or tested on a machine with Docker yet. Treat the first build as a verification step.
+Small server or old CPU? The Dockerfile already falls back to SSSE3 when the CPU has no SSE4.1. If the build still fails with `Wasm SIMD unsupported`, skip building there and use the prebuilt image: `docker compose pull && docker compose up -d`. It is published to `ghcr.io` by `.github/workflows/docker.yml`. See [DEVELOPER.md](docs/DEVELOPER.md#docker-build-fails-with-wasm-simd-unsupported).
 
 ## Desktop (Windows)
 

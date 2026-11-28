@@ -1,21 +1,23 @@
 # Vaulturi + Caddy (automatic HTTPS). Usage:
 #   npm run gen:secrets -- --write      # creates .env with fresh secrets
 #   edit .env: PUBLIC_ORIGIN=https://<your domain>, VAULT_DOMAIN=<your domain>
-#   docker compose up -d --build
+#   docker compose up -d --build                  # build the image on this machine
+#   docker compose pull && docker compose up -d   # or use the prebuilt image from ghcr.io
+#                                                 # (needed on CPUs without SSSE3, see docs/DEVELOPER.md)
 services:
   vaulturi:
     build: .
-    image: vaulturi:latest
+    image: ${VAULTURI_IMAGE:-ghcr.io/ohmcodes/vaulturi:latest}
     restart: unless-stopped
     env_file: .env
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
-      DATA_DIR: /data
+      DATA_DIR: /var/lib/vaulturi
       TRUST_PROXY: "1"
       REQUIRE_HTTPS: "true"
     volumes:
-      - vaulturi-data:/data
+      - vaulturi-data:/var/lib/vaulturi
     read_only: true
     tmpfs:
       - /tmp
@@ -23,7 +25,7 @@ services:
     security_opt:
       - no-new-privileges:true
     expose:
-      - "8787"
+      - "3016"
     networks: [internal]
 
   caddy:

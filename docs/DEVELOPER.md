@@ -142,10 +142,10 @@ Configuration is read from environment variables, and from a `.env` file at the 
 | --- | --- | --- |
 | `NODE_ENV` | `development` | `production` enables fail-closed secret checks and HTTPS by default |
 | `APP_NAME` | `Vaulturi` | Display name, used in TOTP labels and the UI |
-| `PORT` | `8787` | Listen port |
+| `PORT` | `3016` | Listen port |
 | `HOST` | `127.0.0.1` | Listen address. Use `0.0.0.0` in containers |
 | `PUBLIC_ORIGIN` | `http://localhost:<PORT>` | Public origin. Used for WebSocket origin checks and cookie security |
-| `DATA_DIR` | `./data` (relative to repo root) | Directory for `vaulturi.db`. Created with mode 700 |
+| `DATA_DIR` | `./vaulturi-data` (relative to repo root; `/var/lib/vaulturi` in Docker) | Directory for `vaulturi.db`. Created with mode 700. A pre-0.2.0 `./data` folder is moved here automatically on start when this folder does not exist yet |
 | `DB_FILE` | unset | Overrides the database file path. Tests use `:memory:` |
 | `DEPLOYMENT_TOKEN` | required in production | First-run setup token and TOTP-based device approval. At least 32 base64url characters |
 | `JWT_PRIVATE_KEY_B64` / `JWT_PUBLIC_KEY_B64` | required in production | Ed25519 PKCS8 and SPKI PEM keys, base64 encoded, for access tokens |
@@ -161,7 +161,7 @@ Configuration is read from environment variables, and from a `.env` file at the 
 | `WEB_DIST` | `apps/web/dist` | Built web client to serve |
 | `ENV_FILE` | unset | Alternative `.env` path |
 | `VAULT_DOMAIN` | `localhost` (compose) | Domain Caddy requests a certificate for |
-| `VAULTURI_API` | `http://127.0.0.1:8787` | Vite dev proxy target for `npm run dev:web` |
+| `VAULTURI_API` | `http://127.0.0.1:3016` | Vite dev proxy target for `npm run dev:web` |
 
 In production, a missing or invalid secret stops the server with a message that points to `npm run gen:secrets`. In development, the server generates ephemeral secrets with a warning. Data encrypted with ephemeral secrets is lost on restart, so use `npm run gen:secrets -- --write --dev` for a persistent local setup.
 
@@ -171,7 +171,7 @@ In production, a missing or invalid secret stops the server with a message that 
 npm install
 npm run gen:secrets -- --write --dev   # .env with dev settings (HTTP on localhost, HTTPS off)
 npm run build:web                      # produces apps/web/dist, served by the API
-npm start                              # http://localhost:8787
+npm start                              # http://localhost:3016
 ```
 
 Hot reload:
@@ -190,7 +190,7 @@ npm test                      # all workspaces: crypto, shared, server
 npm test -w @vaulturi/server  # 13 server tests (API and WebSocket)
 ```
 
-The suite has 38 tests in total: 19 in `packages/crypto` and `packages/shared`, and 19 in `apps/server`. The server suite uses `node:test` with `--test-concurrency=1` and supertest. `test/helpers.js` builds an in-memory server (`DB_FILE=:memory:`), creates an owner with a real TOTP secret and provides helpers for signing in with an ECDSA device key.
+The suite has 40 tests in total: 19 in `packages/crypto` and `packages/shared`, and 21 in `apps/server`. The server suite uses `node:test` with `--test-concurrency=1` and supertest. `test/helpers.js` builds an in-memory server (`DB_FILE=:memory:`), creates an owner with a real TOTP secret and provides helpers for signing in with an ECDSA device key.
 
 The WebSocket tests in `apps/server/test/ws.test.js` cover origin rejection, auth, and clip relay.
 
@@ -234,12 +234,36 @@ Then `npm start` (`expo start --dev-client`) for the Metro bundler.
 
 The mobile app sends `x-vaulturi-client: mobile` on every request and uses `Argon2` from the native module via `setArgon2Impl` in `packages/crypto`. Native projects are generated and should not be committed. The `.gitignore` already excludes `apps/mobile/android/`, `apps/mobile/ios/` and `apps/mobile/.expo/`.
 
+## Docker build fails with "Wasm SIMD unsupported"
+
+`npm run build -w @vaulturi/web` inside `docker build` stops with
+`CompileError: WebAssembly.compile(): ... Wasm SIMD unsupported`.
+
+**Cause:** Vite's import scanner (es-module-lexer, bundled inside Vite) is WebAssembly that uses SIMD instructions. V8 enables Wasm SIMD only when the CPU has SSE4.1 (x86) or NEON (ARM). Very old CPUs, and VMs that expose a generic CPU model (Proxmox/KVM `kvm64` or `qemu64`, some VPS plans, old QEMU emulation), don't have it. Check on the Docker host:
+
+```bash
+grep -c sse4_1 /proc/cpuinfo    # 0 means no SSE4.1
+grep -c ssse3 /proc/cpuinfo     # 0 means no SSSE3 either
+```
+
+Only the **build** needs SIMD. The running server does not: its Argon2id (hash-wasm) works without SIMD.
+
+**Built-in fallback:** the Dockerfile runs Vite as `node --wasm-simd-ssse3-codegen .../vite.js build`. That V8 flag lets Wasm SIMD fall back to SSSE3, so CPUs with SSSE3 but no SSE4.1 build normally. The flag is rejected in `NODE_OPTIONS`, which is why the Dockerfile calls `node` directly instead of `npm run build`. To build locally on such a CPU, run the same from `apps/web`: `node --wasm-simd-ssse3-codegen ../../node_modules/vite/bin/vite.js build`.
+
+If the CPU has no SSSE3 either (Proxmox `kvm64`/`qemu64`), `deploy/scripts/check-wasm-simd.cjs` stops the build with these options:
+
+1. **Use the prebuilt image.** `.github/workflows/docker.yml` builds `ghcr.io/<owner>/vaulturi` for amd64 and arm64 on GitHub's runners (on pushes to `main`, `v*` tags, or a manual run). On the server, run `docker compose pull && docker compose up -d`. If the package is private, run `docker login ghcr.io` first with a token that has `read:packages`, or make the package public in GitHub. `VAULTURI_IMAGE` in `.env` overrides the image name.
+2. **Build elsewhere and copy:** `docker build -t ghcr.io/ohmcodes/vaulturi:latest .` on your PC, then `docker save ghcr.io/ohmcodes/vaulturi:latest | ssh server docker load`.
+3. **Fix the VM:** in Proxmox, set the VM's CPU type to `host` (or `x86-64-v2` or newer) and restart the VM.
+
+You can reproduce this on any machine: `node --no-enable-sse4-1 --wasm-simd-ssse3-codegen deploy/scripts/check-wasm-simd.cjs` passes (SSSE3 fallback), and adding `--no-enable-ssse3` makes it fail.
+
 ## 11. Release checklist
 
 1. **Version:** bump `version` in the root `package.json` and in every workspace package (`packages/*`, `apps/server`, `apps/web`, `apps/desktop`, `apps/mobile`). Keep them identical.
 2. **Docs:** update `CHANGELOG.md` (new section with Added, Changed, Security, Fixed), `FEATURES.md` and any affected pages in `docs/`.
 3. **Tests:** `npm test` passes, and `npm run build:web` succeeds.
-4. **Secrets:** `git status` shows no `.env`, `data/`, backups or `*.db` files. `apps/web/dist` and `release/` are build output and are ignored.
+4. **Secrets:** `git status` shows no `.env`, `vaulturi-data/`, `data/`, backups or `*.db` files. `apps/web/dist` and `release/` are build output and are ignored.
 5. **Container:** `docker compose up -d --build` on a machine with Docker. Check the healthcheck (`/api/health`) and log in through Caddy. This step has not been run yet.
 6. **Desktop:** `npm run desktop:dist` on Windows. Install, sign in, reveal, copy and lock.
 7. **Mobile:** run a development build on a real Android device (and iOS if relevant). Complete enrollment, sign-in, reveal and clip receipt. This step has not been run yet.
