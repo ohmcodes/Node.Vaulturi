@@ -1,0 +1,7 @@
+# Build the image on this machine instead of pulling it from ghcr.io:
+#   docker compose -f docker-compose.yaml -f docker-compose.build.yaml up -d --build
+# The build needs a CPU with SSE4.1 or SSSE3 (see docs/DEVELOPER.md). The prebuilt image does not.
+services:
+  vaulturi:
+    build: .
+    pull_policy: build

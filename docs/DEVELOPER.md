@@ -254,7 +254,7 @@ Only the **build** needs SIMD. The running server does not: its Argon2id (hash-w
 
 If the CPU has no SSSE3 either (Proxmox `kvm64`/`qemu64`), `deploy/scripts/check-wasm-simd.cjs` stops the build with these options:
 
-1. **Use the prebuilt image.** `.github/workflows/docker.yml` builds `ghcr.io/<owner>/vaulturi` for amd64 and arm64 on GitHub's runners (on pushes to `main`, `v*` tags, or a manual run). On the server, run `docker compose pull && docker compose up -d`. If the package is private, run `docker login ghcr.io` first with a token that has `read:packages`, or make the package public in GitHub. `VAULTURI_IMAGE` in `.env` overrides the image name.
+1. **Use the prebuilt image (the default).** `.github/workflows/docker.yml` builds `ghcr.io/<owner>/vaulturi` for amd64 and arm64 on GitHub's runners (on pushes to `main`, `v*` tags, or a manual run). `docker-compose.yaml` has no `build:`, so `docker compose up -d` pulls it; building is opt-in with `-f docker-compose.build.yaml`. Don't add `--build` to the plain command. If the package is private, run `docker login ghcr.io` first with a token that has `read:packages`, or make the package public in GitHub. `VAULTURI_IMAGE` in `.env` overrides the image name.
 2. **Build elsewhere and copy:** `docker build -t ghcr.io/ohmcodes/vaulturi:latest .` on your PC, then `docker save ghcr.io/ohmcodes/vaulturi:latest | ssh server docker load`.
 3. **Fix the VM:** in Proxmox, set the VM's CPU type to `host` (or `x86-64-v2` or newer) and restart the VM.
 
@@ -266,7 +266,7 @@ You can reproduce this on any machine: `node --no-enable-sse4-1 --wasm-simd-ssse
 2. **Docs:** update `CHANGELOG.md` (new section with Added, Changed, Security, Fixed), `FEATURES.md` and any affected pages in `docs/`.
 3. **Tests:** `npm test` passes, and `npm run build:web` succeeds.
 4. **Secrets:** `git status` shows no `.env`, `vaulturi-data/`, `data/`, backups or `*.db` files. `apps/web/dist` and `release/` are build output and are ignored.
-5. **Container:** `docker compose up -d --build` on a machine with Docker. Check the healthcheck (`/api/health`) and log in through Caddy. This step has not been run yet.
+5. **Container:** `docker compose -f docker-compose.yaml -f docker-compose.build.yaml up -d --build` on a machine with Docker, and `docker compose up -d` with the published image. Check the healthcheck (`/api/health`) and log in through Caddy. This step has not been run yet.
 6. **Desktop:** `npm run desktop:dist` on Windows. Install, sign in, reveal, copy and lock.
 7. **Mobile:** run a development build on a real Android device (and iOS if relevant). Complete enrollment, sign-in, reveal and clip receipt. This step has not been run yet.
 8. **Backup:** run `npm run backup` against a test vault and restore it into a fresh database to confirm the file is valid.

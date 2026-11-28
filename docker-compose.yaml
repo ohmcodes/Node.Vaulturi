@@ -1,19 +1,21 @@
 # Vaulturi. Start it with:
 #   docker compose up -d
-# No .env needed: on first start the server generates its secrets in the data volume. Get the
-# one-time setup token with:
+# This pulls the prebuilt image (ghcr.io, built by .github/workflows/docker.yml), so the server does
+# not build anything and no .env is needed: on first start the server generates its secrets in the
+# data volume. Get the one-time setup token with:
 #   docker compose exec vaulturi grep DEPLOYMENT_TOKEN /var/lib/vaulturi/secrets.env
 #
 # Browsers only allow the vault's encryption over HTTPS (or on localhost), so open it through your
 # own reverse proxy (Nginx Proxy Manager, Traefik, Caddy...) pointing at port 3016, or use the
 # bundled Caddy:  VAULT_DOMAIN=vault.example.com docker compose --profile caddy up -d
 #
-# Update:  git pull && docker compose up -d --build
+# Update:            docker compose pull && docker compose up -d
+# Build it yourself: docker compose -f docker-compose.yaml -f docker-compose.build.yaml up -d --build
 # Optional settings go in .env (all have defaults). See .env.example.
 services:
   vaulturi:
-    build: .
     image: ${VAULTURI_IMAGE:-ghcr.io/ohmcodes/vaulturi:latest}
+    pull_policy: missing
     restart: unless-stopped
     environment:
       NODE_ENV: production

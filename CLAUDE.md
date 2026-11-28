@@ -8,7 +8,7 @@ Read `docs/GUIDELINE.md` before changing crypto, auth, sessions or vault state.
 - `apps/web`: React + Vite. Views in `/screens`, client logic in `/libs`, CSS in `/assets`, static files in `/public`.
 - `apps/desktop`: hardened Electron shell (CommonJS). `apps/mobile`: Expo app, **outside** the workspaces.
 - `packages/crypto` (KDF, AES-GCM, device keys) and `packages/shared` (categories, generator, TOTP, search).
-- `docs/`, `deploy/` (Caddyfile, scripts). `Dockerfile` and `docker-compose.yaml` sit at the root.
+- `docs/`, `deploy/` (Caddyfile, scripts). `Dockerfile`, `docker-compose.yaml` (pulls the ghcr.io image) and `docker-compose.build.yaml` (opt-in local build) sit at the root.
 
 ## Commands
 - `npm test`: all unit and API tests (must pass before any commit)
