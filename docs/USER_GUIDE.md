@@ -25,7 +25,7 @@ You need the server running and the `DEPLOYMENT_TOKEN` from the server's `.env` 
 1. Open your vault address in a browser (for example `https://vault.example.com`).
 2. **Token:** paste the deployment token. Setup then shows a 2FA QR code.
 3. **Account:** choose a username and a master password. Choose a strong passphrase you can remember and will never store in the vault.
-4. **Emergency Kit:** the app shows your Secret Key. Click **Download Emergency Kit**, print it or store it in a safe place, then tick "I saved my Emergency Kit somewhere safe" to continue.
+4. **Emergency Kit:** the app shows your Secret Key. Click **Download Emergency Kit**, **Copy kit** (the clipboard clears after 60 seconds) or **Print**, store it in a safe place, then tick "I saved my Emergency Kit somewhere safe" to continue.
 5. **2FA:** scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, Aegis, 1Password and similar). Enter the 6-digit code to confirm.
 6. **Recovery codes:** save all 10 codes. They are shown once. Store them offline. Each works only once.
 
@@ -36,6 +36,7 @@ After setup, the browser you used is the first approved device. Setup cannot be 
 The Secret Key is the second half of your encryption key. The server never has it.
 
 - Keep the Emergency Kit somewhere offline and separate from your master password (for example a printed copy in a safe).
+- On a device that remembers your Secret Key, **Settings > This device** can download or copy the Emergency Kit again.
 - You need the Secret Key with your master password to sign in on a new device. Settings can also remember it on one device (see "This device" below).
 - Without the Secret Key and the master password, the vault cannot be decrypted. There is no reset.
 
@@ -55,16 +56,21 @@ The main screen lists items, newest first, with their category icon, title and u
 
 | Category | Typical fields |
 | --- | --- |
-| Logins | Username or email, website, password, 2FA secret |
-| Social Media | Platform, handle or email, profile URL, password, 2FA secret, recovery codes |
+| Logins | Username or email, website, password, 2FA secret, backup codes |
+| Social Media | Platform, handle or email, profile URL, password, 2FA secret, backup / recovery codes |
 | Servers | Host or IP, port, user, provider, password, SSH private key, root or sudo password |
+| Remote Access | App (RustDesk, AnyDesk, TeamViewer, RDP, VNC), remote ID or address, user, ID / relay server, password, unattended password, server key |
 | API Keys & Secrets | Service, key ID, environment, secret |
 | Tokens & JWT | Issuer, expiry, scopes, token, refresh token |
 | Databases | Engine, host, port, database, user, password, connection string |
 | Wi-Fi | SSID, security type, password |
 | Secure Notes | Free text |
 
-You can also create custom categories in Settings. A custom category reuses the fields of one of the built-in categories and gets its own name and icon.
+You can also create custom categories. In the item editor, open the category menu and pick **+ New category...**, type a name, choose which built-in category's fields it uses, and click **Create**. The new item goes straight into it. Settings also lists your custom categories, where you can add or remove them.
+
+**Backup codes:** Logins and Social Media items have a backup codes field. Paste the codes (one per line) or click **Import from file...** to read the `.txt` file the site gave you. The codes are encrypted like a password. When revealed, you can copy them or download them again as a `.txt` file.
+
+**Websites:** a website or profile URL shows an **Open** button that opens it in your browser.
 
 Any item can carry extra custom fields. Secret custom fields are encrypted like the built-in secret fields.
 
@@ -86,12 +92,24 @@ Use the generator (below) to create a password directly in a field.
 
 ### Password generator
 
-Open **Generator** to create:
+Open **Generator** and pick a type:
 
-- A random password with a chosen length (8 to 256) and character sets. Look-alike characters (`l`, `I`, `O`, `0`, `1`) are excluded unless you opt in.
-- A passphrase of random words (4 to 20 words) with a separator, optional capitals and an optional digit.
+| Type | What you get |
+| --- | --- |
+| Password | Length 8 to 128 and character sets. Look-alike characters (`l`, `I`, `O`, `0`, `1`) are excluded unless you opt in. |
+| Passphrase | 4 to 16 random words with a separator, optional capitals and an optional digit. |
+| PIN | 4 to 16 digits. Avoids repeated digits (`0000`) and runs (`1234`, `9876`). |
+| Alphanumeric | Letters and digits only, for systems that reject symbols. |
+| Hex key | 8 to 128 random bytes as hex, e.g. 32 bytes for a 256-bit key. |
+| Base64 key | Random bytes as Base64 or URL-safe Base64url. |
+| JWT secret | HMAC key sized for HS256, HS384 or HS512, Base64url encoded. |
+| API key | An optional prefix (such as `sk_`) followed by random letters and digits. |
+| UUID v4 | A random UUID. |
+| Username | Two random words and digits, e.g. `amber-falcon-4821`. |
+| Wi-Fi key | 8 to 63 easy-to-type characters for WPA2/WPA3. |
+| Backup codes | A list of one-time codes like `8JFT-39GS`. |
 
-The strength meter estimates entropy in bits. The generator uses the browser's cryptographic random source.
+The strength meter estimates entropy in bits and counts characters. Every generator uses the cryptographic random source of your device.
 
 ## 4. Revealing and copying secrets
 

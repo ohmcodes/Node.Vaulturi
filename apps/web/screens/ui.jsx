@@ -88,7 +88,7 @@ export function StrengthMeter({ value }) {
         <i style={{ width: `${Math.min(100, (bits / 128) * 100)}%`, background: METER_COLORS[s.score] }} />
       </div>
       <small className="muted">
-        {s.label} · ~{bits} bits
+        {s.label} · ~{bits} bits · {[...value].length} characters
       </small>
     </div>
   );
@@ -111,6 +111,29 @@ export function errMsg(e) {
   return e.message || String(e);
 }
 
+/** Plain-text Emergency Kit. The master password is never written into it. */
+export function emergencyKitText({ appName, username, secretKey, origin = location.origin }) {
+  return [
+    `${appName} EMERGENCY KIT`,
+    `Created: ${new Date().toISOString()}`,
+    '',
+    `Server:      ${origin}`,
+    `Username:    ${username}`,
+    `Secret Key:  ${secretKey}`,
+    'Master password: ______________________ (write it by hand, never digitally)',
+    '',
+    'You need BOTH the Secret Key and the master password to sign in on a new device.',
+    'The server cannot recover either. Print this and keep it somewhere safe (not in this vault).',
+  ].join('\n');
+}
+
+/** Read a small text file chosen by the user (e.g. a site's backup-codes .txt). Never uploaded as-is. */
+export function readTextFile(file, maxBytes = 64 * 1024) {
+  if (!file) return Promise.reject(new Error('No file selected.'));
+  if (file.size > maxBytes) return Promise.reject(new Error(`File is too large (max ${Math.round(maxBytes / 1024)} KB of text).`));
+  return file.text();
+}
+
 export function downloadText(filename, text, type = 'text/plain') {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
@@ -120,5 +143,5 @@ export function downloadText(filename, text, type = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const ICONS = { key: '🔑', users: '👥', server: '🖥️', code: '🧩', ticket: '🎫', database: '🗄️', wifi: '📶', note: '📝', star: '⭐', all: '🗂️', trash: '🗑️', tag: '#' };
+const ICONS = { key: '🔑', users: '👥', server: '🖥️', code: '🧩', ticket: '🎫', database: '🗄️', wifi: '📶', remote: '🖧', note: '📝', star: '⭐', all: '🗂️', trash: '🗑️', tag: '#' };
 export const Icon = ({ name }) => <span aria-hidden="true">{ICONS[name] || '•'}</span>;

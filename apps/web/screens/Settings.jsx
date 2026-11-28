@@ -2,12 +2,13 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { deriveMasterKeys, rewrapVaultKey, newSalt, KDF_DEFAULTS, decryptJSON, aad } from '@vaulturi/crypto';
-import { CATEGORIES } from '@vaulturi/shared';
+import { CATEGORIES, APP_NAME } from '@vaulturi/shared';
 import { GET, POST } from '../libs/api.js';
 import { getProfile, saveProfile, forgetDevice } from '../libs/deviceStore.js';
 import { detectAndParse } from '../libs/importers.js';
 import { useVault } from '../libs/vault.jsx';
-import { Field, OtpInput, PasswordInput, StrengthMeter, errMsg, downloadText } from './ui.jsx';
+import { Field, OtpInput, PasswordInput, StrengthMeter, errMsg, downloadText, emergencyKitText } from './ui.jsx';
+import { copyText } from '../libs/clipboard.js';
 import { estimateEntropy } from '@vaulturi/shared';
 
 function Section({ title, children }) {
@@ -246,6 +247,14 @@ function ThisDevice() {
         <input type="checkbox" checked={!!p?.secretKey} onChange={async (e) => { if (!e.target.checked) { await saveProfile({ secretKey: undefined }); setP(await getProfile()); } }} disabled={!p?.secretKey} />
         Secret Key is remembered on this device {p?.secretKey ? '' : '(not remembered)'}
       </label>
+      {p?.secretKey ? (
+        <div className="row wrap">
+          <button className="btn sm" onClick={() => downloadText(`${APP_NAME}-Emergency-Kit.txt`, emergencyKitText({ appName: APP_NAME, username: p.username, secretKey: p.secretKey }))}>Download Emergency Kit</button>
+          <button className="btn sm" onClick={() => copyText(emergencyKitText({ appName: APP_NAME, username: p.username, secretKey: p.secretKey }), { clearAfterSec: 60 }).then(() => v.toast('Emergency Kit copied. The clipboard clears in 60 s.'))}>Copy Emergency Kit</button>
+        </div>
+      ) : (
+        <p className="muted small">The Emergency Kit can be downloaded again here only on devices that remember the Secret Key.</p>
+      )}
       <button className="btn danger" style={{ alignSelf: 'flex-start' }} onClick={async () => { if (!sure) return setSure(true); await v.lock('manual'); await forgetDevice(); location.reload(); }}>
         {sure ? 'Click again: forget this device' : 'Forget this device'}
       </button>

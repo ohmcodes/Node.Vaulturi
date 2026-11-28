@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { getCategory, totpCode } from '@vaulturi/shared';
 import { useVault } from '../libs/vault.jsx';
-import { Icon, useCountdown } from './ui.jsx';
+import { Icon, useCountdown, downloadText } from './ui.jsx';
 
 function TotpLive({ secret, onCopy }) {
   const [state, setState] = useState(null);
@@ -90,7 +90,12 @@ export default function ItemView({ item, onEdit, onClose }) {
       rows.push(
         <Row key={f.key} label={f.label}>
           <div className="v">{f.type === 'url' ? <a href={safeUrl(m[f.key])} target="_blank" rel="noreferrer noopener">{m[f.key]}</a> : String(m[f.key])}</div>
-          <div className="acts">{f.copy !== false && <button className="btn sm" onClick={() => v.copy(m[f.key], { sensitive: false })}>Copy</button>}</div>
+          <div className="acts">
+            {f.type === 'url' && safeUrl(m[f.key]) !== '#' && (
+              <button className="btn sm" title="Open in browser" onClick={() => window.open(safeUrl(m[f.key]), '_blank', 'noopener,noreferrer')}>Open</button>
+            )}
+            {f.copy !== false && <button className="btn sm" onClick={() => v.copy(m[f.key], { sensitive: false })}>Copy</button>}
+          </div>
         </Row>,
       );
     } else {
@@ -111,6 +116,9 @@ export default function ItemView({ item, onEdit, onClose }) {
           <div className="acts">
             <button className="btn sm" disabled={busy} onClick={() => toggle(f.key)}>{shown[f.key] ? 'Hide' : 'Reveal'}</button>
             <button className="btn sm" disabled={busy} onClick={() => copySecretField(f.key, f.label)}>Copy</button>
+            {f.type === 'codes' && shown[f.key] && secret && (
+              <button className="btn sm" title="Save as a .txt file" onClick={() => downloadText(`${m.title.replace(/[^\w.-]+/g, '_')}-backup-codes.txt`, secret[f.key])}>Download</button>
+            )}
             <button className="btn sm" disabled={busy} title="Send to my other devices (end-to-end encrypted, 60 s)" onClick={() => sendSecretField(f.key)}>📲</button>
           </div>
         </Row>,

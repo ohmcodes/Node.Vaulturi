@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import { CATEGORIES, getCategory, generatePassword } from '@vaulturi/shared';
 import { useVault } from '../libs/vault.jsx';
-import { Field, PasswordInput, StrengthMeter, errMsg } from './ui.jsx';
+import { Field, PasswordInput, StrengthMeter, errMsg, readTextFile } from './ui.jsx';
+
+const NEW_CATEGORY = '__new__';
 
 export default function ItemEditor({ item, defaultCategory = 'login', onCancel, onSaved }) {
   const v = useVault();
@@ -12,6 +14,7 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
   const [loaded, setLoaded] = useState(!item);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [newCat, setNewCat] = useState(null); // { label, base } while creating a category inline
 
   useEffect(() => {
     if (!item) return;
@@ -31,6 +34,39 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
   const cats = [...CATEGORIES, ...(v.settings.customCategories || []).map((c) => getCategory(c.id, v.settings.customCategories))];
   const cat = getCategory(values.category, v.settings.customCategories);
   const set = (k, val) => setValues((s) => ({ ...s, [k]: val }));
+
+  const pickCategory = (id) => {
+    if (id === NEW_CATEGORY) return setNewCat({ label: '', base: CATEGORIES.some((c) => c.id === values.category) ? values.category : 'login' });
+    setNewCat(null);
+    set('category', id);
+  };
+
+  const createCategory = async () => {
+    const label = newCat.label.trim();
+    if (!label) return;
+    const list = v.settings.customCategories || [];
+    const existing = list.find((c) => c.label.toLowerCase() === label.toLowerCase());
+    try {
+      let id = existing?.id;
+      if (!id) {
+        id = `c_${label.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 24)}_${Math.random().toString(36).slice(2, 6)}`;
+        await v.saveSettings({ customCategories: [...list, { id, label, base: newCat.base }] });
+      }
+      set('category', id);
+      setNewCat(null);
+    } catch (e2) {
+      setErr(errMsg(e2));
+    }
+  };
+
+  const importCodes = async (key, file) => {
+    try {
+      const text = (await readTextFile(file)).replace(/\r\n/g, '\n').trim();
+      set(key, values[key] ? `${values[key].trimEnd()}\n${text}` : text);
+    } catch (e2) {
+      setErr(errMsg(e2));
+    }
+  };
 
   const save = async (e) => {
     e.preventDefault();
@@ -58,8 +94,9 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
       <form className="body stack" onSubmit={save}>
         <div className="row wrap">
           <Field label="Category">
-            <select className="select" value={values.category} onChange={(e) => set('category', e.target.value)}>
+            <select className="select" value={newCat ? NEW_CATEGORY : values.category} onChange={(e) => pickCategory(e.target.value)}>
               {cats.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              <option value={NEW_CATEGORY}>+ New category...</option>
             </select>
           </Field>
           <div style={{ flex: 1, minWidth: 220 }}>
@@ -69,10 +106,36 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
           </div>
         </div>
 
+        {newCat && (
+          <div className="section stack">
+            <h3>New category</h3>
+            <div className="row wrap">
+              <input className="input" style={{ flex: 1, minWidth: 160 }} placeholder="Category name, e.g. Crypto wallets" value={newCat.label} maxLength={40} autoFocus
+                onChange={(e) => setNewCat((c) => ({ ...c, label: e.target.value }))}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); createCategory(); } }} />
+              <select className="select" style={{ width: 'auto' }} value={newCat.base} onChange={(e) => setNewCat((c) => ({ ...c, base: e.target.value }))}>
+                {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label} fields</option>)}
+              </select>
+              <button type="button" className="btn primary" disabled={!newCat.label.trim()} onClick={createCategory}>Create</button>
+              <button type="button" className="btn" onClick={() => setNewCat(null)}>Cancel</button>
+            </div>
+            <p className="muted small">The new category uses the fields of the one you pick. Add anything else with Custom fields below. Manage categories in Settings.</p>
+          </div>
+        )}
+
         {cat.fields.map((f) => (
           <Field key={f.key} label={`${f.label}${f.secret ? ' 🔒' : ''}`}>
             {f.type === 'textarea' ? (
               <textarea className="textarea" value={values[f.key] || ''} onChange={(e) => set(f.key, e.target.value)} spellCheck={false} />
+            ) : f.type === 'codes' ? (
+              <div className="stack">
+                <textarea className="textarea mono" rows={5} value={values[f.key] || ''} onChange={(e) => set(f.key, e.target.value)} spellCheck={false}
+                  placeholder="Paste backup codes, one per line, or import the .txt file the site gave you" />
+                <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={(e) => e.currentTarget.nextElementSibling.click()}>
+                  Import from file...
+                </button>
+                <input type="file" accept=".txt,.csv,text/plain" hidden onChange={(e) => { importCodes(f.key, e.target.files?.[0]); e.target.value = ''; }} />
+              </div>
             ) : f.type === 'password' ? (
               <>
                 <div className="row">

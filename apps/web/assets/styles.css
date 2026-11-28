@@ -141,10 +141,16 @@ label.field > span { font-size: 12px; color: var(--muted); }
 .main .body { padding: 20px; max-width: 820px; }
 .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
 
-.kv { display: grid; grid-template-columns: 170px 1fr auto; gap: 8px 12px; align-items: center; }
+.main { container-type: inline-size; }
+.kv { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
 .kv .k { color: var(--muted); font-size: 12px; }
 .kv .v { font-family: var(--mono); word-break: break-all; white-space: pre-wrap; }
-.kv .acts { display: flex; gap: 4px; }
+.kv .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+/* Narrow detail pane (small windows, split view): label goes above its value. */
+@container (max-width: 560px) {
+  .kv { grid-template-columns: minmax(0, 1fr) auto; }
+  .kv .k { grid-column: 1 / -1; margin-top: 6px; }
+}
 .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); font-size: 12px; margin-right: 4px; }
 
 .reveal-bar {

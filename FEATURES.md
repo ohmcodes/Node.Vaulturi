@@ -5,15 +5,18 @@ Status key: `[x]` done, `[ ]` planned or not yet done. Mobile items are marked "
 ## Vault and items
 
 - [x] Encrypted items with separate listable (meta) and secret parts
-- [x] Categories: Logins, Social Media, Servers, API Keys and Secrets, Tokens and JWT, Databases, Wi-Fi, Secure Notes
-- [x] Custom categories built on the base categories
+- [x] Categories: Logins, Social Media, Servers, Remote Access (RustDesk, AnyDesk, TeamViewer, RDP, VNC), API Keys and Secrets, Tokens and JWT, Databases, Wi-Fi, Secure Notes
+- [x] Custom categories built on the base categories, created in Settings or straight from the item editor
+- [x] Backup codes field (paste or import a .txt file; copy or download when revealed)
+- [x] Open button on website fields
 - [x] Custom fields per item (secret custom fields are encrypted)
 - [x] Create, edit (with revision conflict detection), and view items
 - [x] Trash with restore and permanent purge (2FA required)
 - [x] Tags and favorites
 - [x] Client-side search (Ctrl+K), searching decrypted data in the browser
 - [x] Live TOTP codes for stored 2FA secrets
-- [x] Password generator (random passwords with character sets, and passphrases) with strength meter
+- [x] Generators: password, passphrase, PIN, alphanumeric, hex key, Base64 key, JWT secret, API key, UUID, username, Wi-Fi key, backup codes
+- [x] Strength meter with character counter
 - [x] Copy buttons on sensitive fields with automatic clipboard clear
 - [x] Vault item limit of 20,000 per vault (enforced on create)
 
@@ -58,7 +61,7 @@ Status key: `[x]` done, `[ ]` planned or not yet done. Mobile items are marked "
 
 ## Web client
 
-- [x] First-run setup wizard (token, account, Emergency Kit, 2FA, recovery codes)
+- [x] First-run setup wizard (token, account, Emergency Kit, 2FA, recovery codes), with download, copy and print for the kit and codes
 - [x] Sign-in with Secret Key remembered on this device (optional)
 - [x] Device enrollment screen with fingerprint and token approval
 - [x] Devices, Trash, Audit, Generator and Settings screens

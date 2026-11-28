@@ -104,7 +104,12 @@ Rules that matter:
 - `copy: true` adds a copy button. The clipboard is auto-cleared.
 - `type` decides the input control (`text`, `password`, `url`, `textarea`, `number`, `totp`, `email`). `totp` fields feed the live code display.
 - Existing items keep their category id, so do not rename an `id` after release. Change the `label` instead.
-- Users can also create custom categories in the app. Those reuse a base category's fields. Nothing server-side needs to change.
+- Users can also create custom categories in the app (Settings, or "+ New category..." in the item editor). Those reuse a base category's fields. Nothing server-side needs to change.
+- Field types: `text`, `url` (gets an Open button), `number`, `password` (generator + strength meter with character count), `textarea`, `codes` (multi-line secret with "Import from file" and a Download button when revealed) and `totp` (live code).
+
+### Adding a generator
+
+Generators live in `packages/shared/src/generator.js`. Add a function that uses `randomInt` or `crypto.getRandomValues` (never `Math.random`), then an entry in `GENERATORS` with `id`, `label`, `options` (`range`, `check`, `text` or `select`, each with a `default`) and `make(opts)`. The web Generator screen renders the options from that entry, and the shared test checks that every entry produces output with its defaults.
 
 Then add a test to `packages/shared/test/shared.test.js` if the field split logic changes, and note the change in CHANGELOG.md.
 
@@ -185,7 +190,7 @@ npm test                      # all workspaces: crypto, shared, server
 npm test -w @vaulturi/server  # 13 server tests (API and WebSocket)
 ```
 
-The suite has 37 tests in total: 18 in `packages/crypto` and `packages/shared`, and 19 in `apps/server`. The server suite uses `node:test` with `--test-concurrency=1` and supertest. `test/helpers.js` builds an in-memory server (`DB_FILE=:memory:`), creates an owner with a real TOTP secret and provides helpers for signing in with an ECDSA device key.
+The suite has 38 tests in total: 19 in `packages/crypto` and `packages/shared`, and 19 in `apps/server`. The server suite uses `node:test` with `--test-concurrency=1` and supertest. `test/helpers.js` builds an in-memory server (`DB_FILE=:memory:`), creates an owner with a real TOTP secret and provides helpers for signing in with an ECDSA device key.
 
 The WebSocket tests in `apps/server/test/ws.test.js` cover origin rejection, auth, and clip relay.
 

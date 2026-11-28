@@ -2,8 +2,32 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORIES, getCategory, splitFields, generatePassword, generatePassphrase, randomInt,
-  estimateEntropy, totpCode, searchItems, WORDS,
+  estimateEntropy, totpCode, searchItems, WORDS, GENERATORS,
+  generatePin, generateHex, generateBase64, generateJwtSecret, generateUuid, generateApiKey, generateUsername,
+  generateWifiKey, generateBackupCodes,
 } from '../src/index.js';
+
+test('extra generators produce the right shapes', () => {
+  for (let i = 0; i < 200; i++) {
+    const pin = generatePin({ length: 4 });
+    assert.match(pin, /^\d{4}$/);
+    assert.notEqual(pin, '1234');
+    assert.ok(!/^(\d)\1+$/.test(pin));
+  }
+  assert.match(generateHex({ bytes: 32 }), /^[0-9a-f]{64}$/);
+  assert.match(generateBase64({ bytes: 32, urlSafe: true }), /^[A-Za-z0-9_-]{43}$/);
+  assert.match(generateBase64({ bytes: 32 }), /^[A-Za-z0-9+/]{43}=$/);
+  assert.equal(generateJwtSecret({ alg: 'HS512' }).length, 86);
+  assert.match(generateUuid(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.match(generateApiKey({ prefix: 'sk_live_', length: 32 }), /^sk_live_[A-Za-z0-9]{32}$/);
+  assert.match(generateUsername(), /^[a-z]+-[a-z]+-\d{4}$/);
+  assert.equal(generateWifiKey({ length: 100 }).length, 63);
+  assert.match(generateBackupCodes({ count: 3 }), /^([2-9A-Z]{4}-[2-9A-Z]{4}\n){2}[2-9A-Z]{4}-[2-9A-Z]{4}$/);
+  for (const g of GENERATORS) {
+    const opts = Object.fromEntries(g.options.map((o) => [o.key, o.default]));
+    assert.ok(g.make(opts).length > 0, g.id);
+  }
+});
 
 test('every category has unique field keys and an id', () => {
   const ids = new Set();

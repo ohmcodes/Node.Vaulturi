@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Remote Access category for RustDesk, AnyDesk, TeamViewer, RDP and VNC: app, remote ID or address, user, ID/relay server, password, unattended password and server key.
+- Backup codes field on Logins (and on Social Media, now labelled "Backup / recovery codes"). Paste the codes or import the `.txt` file a site gives you. When revealed, the codes can be copied or downloaded again.
+- "+ New category..." in the item editor's category menu creates a custom category without leaving the editor.
+- Website and profile URL fields have an **Open** button (opens in your browser; in the desktop app, in the system browser).
+- Generator: PIN, alphanumeric, hex key, Base64/Base64url key, JWT HMAC secret (HS256/384/512), API key with prefix, UUID v4, username, Wi-Fi key and backup-code sets, alongside passwords and passphrases.
+- Character counter in the strength meter (item editor, setup, password change) and in the generator.
+- Emergency Kit: **Copy kit** and **Copy Secret Key** during setup (clipboard clears after 60 s), plus **Copy codes** for recovery codes. Settings > This device can download or copy the Emergency Kit again when the Secret Key is remembered on that device.
+
+### Fixed
+
+- Copy buttons now work on non-HTTPS origins (for example `http://192.168.x.x` on a LAN) and in embedded browsers that deny the Clipboard API, through an `execCommand('copy')` fallback. Automatic clipboard clearing is best effort there.
+- Item details stay readable in narrow windows: labels move above values and action buttons wrap.
+
 ## [0.1.0] - 2026-11-27
 
 First release of Vaulturi: a self-hosted, single-owner, zero-knowledge credential vault with web and Windows desktop clients, and a mobile client that is code complete but not yet tested on a device.

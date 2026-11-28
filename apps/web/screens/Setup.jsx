@@ -8,7 +8,8 @@ import {
 import { estimateEntropy } from '@vaulturi/shared';
 import { POST, ApiError } from '../libs/api.js';
 import { saveDevice, saveProfile, detectPlatform, defaultDeviceName } from '../libs/deviceStore.js';
-import { Logo, Field, OtpInput, PasswordInput, StrengthMeter, errMsg, downloadText } from './ui.jsx';
+import { Logo, Field, OtpInput, PasswordInput, StrengthMeter, errMsg, downloadText, emergencyKitText } from './ui.jsx';
+import { copyText } from '../libs/clipboard.js';
 
 const STEPS = ['Token', 'Account', 'Emergency Kit', '2FA', 'Recovery'];
 
@@ -47,19 +48,17 @@ export default function Setup({ appName, onDone }) {
     }
   };
 
-  const kitText = () =>
-    [
-      `${appName} EMERGENCY KIT`,
-      `Created: ${new Date().toISOString()}`,
-      '',
-      `Server:      ${location.origin}`,
-      `Username:    ${username}`,
-      `Secret Key:  ${secretKey}`,
-      'Master password: ______________________ (write it by hand, never digitally)',
-      '',
-      'You need BOTH the Secret Key and the master password to sign in on a new device.',
-      'The server cannot recover either. Print this and keep it somewhere safe (not in this vault).',
-    ].join('\n');
+  const [kitCopied, setKitCopied] = useState('');
+  const kitText = () => emergencyKitText({ appName, username, secretKey });
+  const copyKit = async (what) => {
+    try {
+      // Cleared after 60 s so the Secret Key does not linger on the clipboard.
+      await copyText(what === 'key' ? secretKey : kitText(), { clearAfterSec: 60 });
+      setKitCopied(`${what === 'key' ? 'Secret Key' : 'Emergency Kit'} copied. The clipboard clears in 60 s.`);
+    } catch {
+      setKitCopied('Copy failed. Use Download instead.');
+    }
+  };
 
   const pwBits = estimateEntropy(pw);
   const pwOk = pw.length >= 12 && pwBits >= 60 && pw === pw2;
@@ -151,8 +150,11 @@ export default function Setup({ appName, onDone }) {
             </div>
             <div className="row wrap">
               <button className="btn" onClick={() => downloadText(`${appName}-Emergency-Kit.txt`, kitText())}>Download Emergency Kit</button>
+              <button className="btn" onClick={() => copyKit('kit')}>Copy kit</button>
+              <button className="btn" onClick={() => copyKit('key')}>Copy Secret Key</button>
               <button className="btn" onClick={() => window.print()}>Print</button>
             </div>
+            {kitCopied && <div className="muted small">{kitCopied}</div>}
             <label className="check">
               <input type="checkbox" checked={rememberSk} onChange={(e) => setRememberSk(e.target.checked)} />
               Remember the Secret Key on this device (you will still need the master password and 2FA)
@@ -201,7 +203,10 @@ export default function Setup({ appName, onDone }) {
               password or Secret Key. They are shown only now.
             </p>
             <div className="kit codes">{result.recoveryCodes.map((c) => <div key={c}>{c}</div>)}</div>
-            <button className="btn" onClick={() => downloadText(`${appName}-recovery-codes.txt`, result.recoveryCodes.join('\n'))}>Download codes</button>
+            <div className="row wrap">
+              <button className="btn" onClick={() => downloadText(`${appName}-recovery-codes.txt`, result.recoveryCodes.join('\n'))}>Download codes</button>
+              <button className="btn" onClick={() => copyText(result.recoveryCodes.join('\n'), { clearAfterSec: 60 }).catch(() => {})}>Copy codes</button>
+            </div>
             <label className="check">
               <input type="checkbox" checked={codesSaved} onChange={(e) => setCodesSaved(e.target.checked)} />
               I saved my recovery codes

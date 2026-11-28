@@ -43,7 +43,7 @@ npm run dev:server     # API on http://127.0.0.1:8787
 npm run dev:web        # web app on http://localhost:5173 (proxies /api and /ws)
 ```
 
-Run the test suite (37 tests across crypto, shared and server, including the WebSocket relay and security regressions):
+Run the test suite (38 tests across crypto, shared and server, including the WebSocket relay and security regressions):
 
 ```bash
 npm test

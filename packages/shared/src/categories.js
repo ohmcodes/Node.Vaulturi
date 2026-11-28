@@ -5,8 +5,9 @@
 //   secret - sensitive fields (passwords, keys, tokens, notes). Only delivered by the server after a
 //            fresh TOTP step-up, and decrypted on demand.
 // A field's `secret: true` decides which part it lands in.
+// type 'codes' is a multi-line secret (2FA backup codes) that can also be filled from a .txt file.
 
-/** @typedef {{ key:string, label:string, type:'text'|'password'|'url'|'textarea'|'number'|'totp'|'email', secret?:boolean, copy?:boolean }} Field */
+/** @typedef {{ key:string, label:string, type:'text'|'password'|'url'|'textarea'|'codes'|'number'|'totp'|'email', secret?:boolean, copy?:boolean }} Field */
 
 /** @type {Array<{ id:string, label:string, icon:string, fields:Field[] }>} */
 export const CATEGORIES = [
@@ -19,6 +20,7 @@ export const CATEGORIES = [
       { key: 'url', label: 'Website', type: 'url' },
       { key: 'password', label: 'Password', type: 'password', secret: true, copy: true },
       { key: 'totp', label: '2FA secret (TOTP)', type: 'totp', secret: true },
+      { key: 'backupCodes', label: 'Backup codes', type: 'codes', secret: true, copy: true },
     ],
   },
   {
@@ -31,7 +33,7 @@ export const CATEGORIES = [
       { key: 'url', label: 'Profile URL', type: 'url' },
       { key: 'password', label: 'Password', type: 'password', secret: true, copy: true },
       { key: 'totp', label: '2FA secret (TOTP)', type: 'totp', secret: true },
-      { key: 'recoveryCodes', label: 'Recovery codes', type: 'textarea', secret: true },
+      { key: 'recoveryCodes', label: 'Backup / recovery codes', type: 'codes', secret: true, copy: true },
     ],
   },
   {
@@ -46,6 +48,20 @@ export const CATEGORIES = [
       { key: 'password', label: 'Password', type: 'password', secret: true, copy: true },
       { key: 'sshKey', label: 'SSH private key', type: 'textarea', secret: true, copy: true },
       { key: 'rootPassword', label: 'Root / sudo password', type: 'password', secret: true, copy: true },
+    ],
+  },
+  {
+    id: 'remote',
+    label: 'Remote Access',
+    icon: 'remote',
+    fields: [
+      { key: 'app', label: 'App (RustDesk, AnyDesk, TeamViewer, RDP, VNC...)', type: 'text' },
+      { key: 'remoteId', label: 'Remote ID / address', type: 'text', copy: true },
+      { key: 'username', label: 'User', type: 'text', copy: true },
+      { key: 'idServer', label: 'ID / relay server', type: 'text', copy: true },
+      { key: 'password', label: 'Password', type: 'password', secret: true, copy: true },
+      { key: 'unattendedPassword', label: 'Unattended / permanent password', type: 'password', secret: true, copy: true },
+      { key: 'serverKey', label: 'Server key', type: 'textarea', secret: true, copy: true },
     ],
   },
   {
