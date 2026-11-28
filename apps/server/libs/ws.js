@@ -19,6 +19,22 @@ export function attachWebSocket(server, ctx) {
   let lastClip = null; // { id, ct, from, fromName, expiresAt }
 
   const allowedOrigin = new URL(cfg.publicOrigin).origin;
+  // With PUBLIC_ORIGIN set, only that origin. Without it, the page must come from the same host the
+  // request was sent to (Host, or X-Forwarded-Host behind a trusted proxy): a foreign site's page
+  // still fails, and no domain has to be configured up front.
+  const originAllowed = (origin, req) => {
+    if (origin === allowedOrigin) return true;
+    if (!cfg.production && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+    if (cfg.publicOriginSet) return false;
+    let host;
+    try {
+      host = new URL(origin).host;
+    } catch {
+      return false;
+    }
+    const fwd = cfg.trustProxy > 0 ? String(req.headers['x-forwarded-host'] || '').split(',')[0].trim() : '';
+    return host === (fwd || req.headers.host);
+  };
 
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, 'http://x');
@@ -34,7 +50,7 @@ export function attachWebSocket(server, ctx) {
     req.clientIp = ip;
     // Browsers always send Origin; native apps may not. Reject foreign browser origins.
     const origin = req.headers.origin;
-    if (origin && origin !== allowedOrigin && !(cfg.production === false && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))) {
+    if (origin && !originAllowed(origin, req)) {
       socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
       return socket.destroy();
     }

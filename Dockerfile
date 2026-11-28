@@ -35,6 +35,7 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3016 \
     DATA_DIR=/var/lib/vaulturi \
+    AUTO_SECRETS=true \
     WEB_DIST=/app/apps/web/dist
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules

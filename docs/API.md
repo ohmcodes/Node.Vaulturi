@@ -583,7 +583,7 @@ The WebSocket carries live sync hints and the Clip Relay. It never carries secre
 ### Connecting
 
 - URL: `wss://<host>/ws` (or `ws://` in local development).
-- Browser clients must send an `Origin` header equal to `PUBLIC_ORIGIN`. In non-production mode, `http://localhost` and `http://127.0.0.1` on any port are also accepted. Other origins receive HTTP `403`.
+- Browser clients must send an `Origin` header equal to `PUBLIC_ORIGIN` (when it is not set: an origin whose host equals the request's `Host`, or `X-Forwarded-Host` behind a trusted proxy). In non-production mode, `http://localhost` and `http://127.0.0.1` on any port are also accepted. Other origins receive HTTP `403`.
 - Native clients may omit `Origin`.
 - Tokens are never placed in the URL.
 
