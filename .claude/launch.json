@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "vaulturi-server", "runtimeExecutable": "node", "runtimeArgs": ["apps/server/index.js"], "port": 8787 }
+  ]
+}

@@ -1,0 +1,95 @@
+// Login: prelogin (KDF params) -> challenge (nonce for this device) -> login (authKey + TOTP + signature).
+import { verifyLogin } from '@vaulturi/crypto';
+import { KDF_DEFAULTS } from '@vaulturi/crypto';
+import { randomToken, verifyAuthKey, safeEqual } from '../libs/serverCrypto.js';
+import { isInitialized } from '../libs/db.js';
+import { forbidden, unauthorized, conflict } from '../libs/errors.js';
+import {
+  getOwner, assertNotLocked, recordFailure, resetFailures, checkOwnerTotp, consumeRecoveryCode, remainingRecoveryCodes,
+} from './owner.js';
+import { createSession, grantStepUp } from './sessions.js';
+import { audit } from './audit.js';
+
+const CHALLENGE_TTL = 2 * 60_000;
+
+/** Returns KDF salt + params. Unknown usernames get a stable fake salt (no account enumeration). */
+export function prelogin(ctx, { username }) {
+  if (!isInitialized(ctx.db)) throw conflict('not_initialized');
+  const o = getOwner(ctx);
+  if (o && safeEqual(o.username.toLowerCase(), username.toLowerCase())) {
+    return { salt: o.kdf_salt, params: JSON.parse(o.kdf_params) };
+  }
+  return { salt: ctx.keys.mac(`fake-salt|${username.toLowerCase()}`).slice(0, 22), params: KDF_DEFAULTS };
+}
+
+export function issueChallenge(ctx, { deviceId }) {
+  const d = ctx.db.prepare('SELECT status FROM devices WHERE id = ?').get(deviceId);
+  if (!d || d.status === 'revoked') throw forbidden('device_not_approved', 'This device is not on the whitelist.');
+  if (d.status === 'pending') throw forbidden('device_pending', 'This device is waiting for approval.', { status: 'pending' });
+  const nonce = randomToken(32);
+  ctx.db.prepare('INSERT INTO challenges (nonce, device_id, expires_at) VALUES (?, ?, ?)').run(nonce, deviceId, Date.now() + CHALLENGE_TTL);
+  return { nonce, expiresInSec: CHALLENGE_TTL / 1000 };
+}
+
+export async function login(ctx, body, ip) {
+  if (!isInitialized(ctx.db)) throw conflict('not_initialized');
+  assertNotLocked(ctx);
+
+  // 1. one-time nonce for this device
+  const ch = ctx.db.prepare('DELETE FROM challenges WHERE nonce = ? RETURNING device_id, expires_at').get(body.nonce);
+  if (!ch || ch.device_id !== body.deviceId || ch.expires_at < Date.now()) throw unauthorized('bad_challenge', 'Login challenge expired. Try again.');
+
+  // 2. device must be approved and the signature must verify with its registered key
+  const dev = ctx.db.prepare('SELECT * FROM devices WHERE id = ?').get(body.deviceId);
+  if (!dev || dev.status !== 'approved') throw forbidden('device_not_approved');
+  let sigOk = false;
+  try {
+    sigOk = await verifyLogin(JSON.parse(dev.public_jwk), body.nonce, body.deviceId, body.signature);
+  } catch {
+    sigOk = false;
+  }
+  if (!sigOk) {
+    audit(ctx, 'login_bad_device_signature', { deviceId: dev.id, ip });
+    throw unauthorized('invalid_credentials');
+  }
+
+  // 3. knowledge factor (authKey) + possession factor (TOTP or one-time recovery code)
+  const o = getOwner(ctx);
+  const userOk = safeEqual(o.username.toLowerCase(), body.username.toLowerCase());
+  const keyOk = await verifyAuthKey(body.authKey, o.auth_hash);
+  let secondOk = false;
+  let usedRecovery = false;
+  if (userOk && keyOk) {
+    if (body.otp) secondOk = checkOwnerTotp(ctx, body.otp);
+    else if (body.recoveryCode) secondOk = usedRecovery = consumeRecoveryCode(ctx, body.recoveryCode);
+  }
+  if (!(userOk && keyOk && secondOk)) {
+    recordFailure(ctx);
+    audit(ctx, 'login_failed', { deviceId: dev.id, ip, detail: { stage: userOk && keyOk ? 'second_factor' : 'password' } });
+    throw unauthorized('invalid_credentials', 'Login failed. Check your master password, Secret Key and 2FA code.');
+  }
+
+  resetFailures(ctx);
+  ctx.db.prepare('UPDATE devices SET last_seen_at = ?, last_ip = ? WHERE id = ?').run(Date.now(), ip, dev.id);
+  const session = await createSession(ctx, dev.id, { stepUp: true });
+  audit(ctx, usedRecovery ? 'login_recovery_code' : 'login', { deviceId: dev.id, ip });
+  return {
+    session,
+    vault: { wrappedVaultKey: o.wrapped_vault_key, kdf: { salt: o.kdf_salt, params: JSON.parse(o.kdf_params) } },
+    usedRecovery,
+    recoveryCodesLeft: remainingRecoveryCodes(ctx),
+  };
+}
+
+export function stepUp(ctx, auth, { otp }, ip) {
+  assertNotLocked(ctx);
+  if (!checkOwnerTotp(ctx, otp)) {
+    recordFailure(ctx);
+    audit(ctx, 'step_up_failed', { deviceId: auth.deviceId, ip });
+    throw unauthorized('bad_otp', 'That 2FA code did not match.');
+  }
+  resetFailures(ctx);
+  const until = grantStepUp(ctx, auth.sid);
+  audit(ctx, 'step_up', { deviceId: auth.deviceId, ip });
+  return { revealUntil: until };
+}
