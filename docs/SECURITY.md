@@ -118,7 +118,8 @@ Every reveal is written to the audit log. The user can end the window early ("Hi
   forces a CORS preflight, and CORS is never enabled. Cookies are SameSite=Strict.
 * `Cache-Control: no-store` on all API responses, `Referrer-Policy: no-referrer`, and a
   restrictive `Permissions-Policy`.
-* The WebSocket checks `Origin` against `PUBLIC_ORIGIN`. Auth is the first message, so tokens
+* The WebSocket checks `Origin` against `PUBLIC_ORIGIN`, or, when that is unset, against the
+  host the request was sent to (a page on another site still fails). Auth is the first message, so tokens
   never go in URLs. Messages are size-limited, and clip payloads must be encrypted envelopes.
 * Optional IP allowlist (`ALLOWED_IPS`, CIDR supported). It can also be enforced at Caddy.
 * Inputs are validated with zod. Bodies are capped at 1 MB (50 MB for import).
@@ -172,8 +173,15 @@ background.
 
 ## 11. Operational checklist
 
-- [ ] Run `npm run gen:secrets -- --write` on the server and keep `.env` at mode 600, out of git.
-- [ ] Set `PUBLIC_ORIGIN` to your `https://` domain and `VAULT_DOMAIN` for Caddy.
+- [ ] Secrets: either let Docker generate them (`secrets.env` in the data volume, mode 600) or run
+      `npm run gen:secrets -- --write` and keep `.env` at mode 600, out of git. With generated
+      secrets, anyone who can read the volume has the server keys (never the vault contents, which
+      stay end-to-end encrypted). Keep a private copy of `secrets.env` with your backups.
+- [ ] Serve it over HTTPS: your own reverse proxy, or `docker compose --profile caddy up -d` with
+      `VAULT_DOMAIN`. Setting `PUBLIC_ORIGIN` to your `https://` domain is optional but stricter.
+- [ ] Compose trusts one proxy hop (`TRUST_PROXY=1`) and publishes port 3016. Make sure only your
+      proxy can reach that port (firewall, or `VAULTURI_PORT=127.0.0.1:3016` when the proxy runs on
+      the host). Otherwise a direct client could fake `X-Forwarded-For` and dodge per-IP limits.
 - [ ] Complete setup immediately after the first deploy.
 - [ ] Print the Emergency Kit and recovery codes, and store them offline.
 - [ ] Restrict access with `ALLOWED_IPS`, a Caddy `remote_ip` matcher, or a VPN such as Tailscale/WireGuard.

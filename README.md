@@ -51,19 +51,24 @@ npm test
 
 Never commit `.env`, the `vaulturi-data/` folder or any file that contains real secrets. Losing `SERVER_ENC_KEY` breaks 2FA for the owner, so back up `.env` somewhere private.
 
-## Production deployment (Docker + Caddy)
-
-The root `Dockerfile` builds the web client and a slim runtime image. `docker-compose.yaml` runs Vaulturi with Caddy in front for automatic HTTPS. The Vaulturi container runs as a non-root user with a read-only filesystem and all capabilities dropped.
+## Production deployment (Docker)
 
 ```bash
-npm run gen:secrets -- --write          # production .env with fresh secrets
-# edit .env: PUBLIC_ORIGIN=https://vault.example.com and VAULT_DOMAIN=vault.example.com
-docker compose up -d --build
+git clone https://github.com/ohmcodes/Node.Vaulturi.git && cd Node.Vaulturi
+docker compose up -d
+docker compose exec vaulturi grep DEPLOYMENT_TOKEN /var/lib/vaulturi/secrets.env   # one-time setup token
 ```
 
-Point your DNS record at the host and open ports 80 and 443. Caddy obtains the certificate. See [deploy/Caddyfile](deploy/Caddyfile).
+That's all. No `.env` and no Node on the host: on first start the server generates its secrets in `/var/lib/vaulturi/secrets.env` inside the `vaulturi-data` volume and reuses them on every restart. Vaulturi listens on port 3016 (`VAULTURI_PORT` changes it). The container runs as a non-root user with a read-only filesystem and all capabilities dropped.
 
-Backups: `npm run backup` writes a consistent copy of the database to `vaulturi-data/backups/`. The backup contains the encrypted 2FA seed, so store it privately.
+**HTTPS is required.** Browsers only allow the vault's encryption on HTTPS (or `localhost`), so put it behind HTTPS:
+
+- **Your own reverse proxy** (Nginx Proxy Manager, Traefik, Caddy...): proxy your domain to `http://<host>:3016` with WebSockets enabled. Only the proxy should reach port 3016 (see [SECURITY.md](docs/SECURITY.md)).
+- **Bundled Caddy** with automatic certificates: `VAULT_DOMAIN=vault.example.com docker compose --profile caddy up -d`. Point DNS at the host and open ports 80 and 443. See [deploy/Caddyfile](deploy/Caddyfile).
+
+Optional settings (`PUBLIC_ORIGIN`, `ALLOWED_IPS`, your own secrets...) go in a `.env` next to `docker-compose.yaml`; see [.env.example](.env.example). Update with `git pull && docker compose up -d --build`.
+
+Backups: `npm run backup` writes a consistent copy of the database to `vaulturi-data/backups/`. The backup contains the encrypted 2FA seed, so store it privately. In Docker, also keep a private copy of `secrets.env` (`docker compose cp vaulturi:/var/lib/vaulturi/secrets.env .`): losing `SERVER_ENC_KEY` breaks 2FA.
 
 Small server or old CPU? The Dockerfile already falls back to SSSE3 when the CPU has no SSE4.1. If the build still fails with `Wasm SIMD unsupported`, skip building there and use the prebuilt image: `docker compose pull && docker compose up -d`. It is published to `ghcr.io` by `.github/workflows/docker.yml`. See [DEVELOPER.md](docs/DEVELOPER.md#docker-build-fails-with-wasm-simd-unsupported).
 

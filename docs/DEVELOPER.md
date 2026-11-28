@@ -144,7 +144,8 @@ Configuration is read from environment variables, and from a `.env` file at the 
 | `APP_NAME` | `Vaulturi` | Display name, used in TOTP labels and the UI |
 | `PORT` | `3016` | Listen port |
 | `HOST` | `127.0.0.1` | Listen address. Use `0.0.0.0` in containers |
-| `PUBLIC_ORIGIN` | `http://localhost:<PORT>` | Public origin. Used for WebSocket origin checks and cookie security |
+| `PUBLIC_ORIGIN` | unset (`http://localhost:<PORT>`) | Public origin. Used for WebSocket origin checks and cookie security. When unset, the WebSocket accepts an `Origin` whose host equals the request's `Host` (or `X-Forwarded-Host` behind a trusted proxy) |
+| `AUTO_SECRETS` | `false` (`true` in the Docker image) | Generate missing secrets once in `<DATA_DIR>/secrets.env` (mode 600) and reuse them. Values from the environment win |
 | `DATA_DIR` | `./vaulturi-data` (relative to repo root; `/var/lib/vaulturi` in Docker) | Directory for `vaulturi.db`. Created with mode 700. A pre-0.2.0 `./data` folder is moved here automatically on start when this folder does not exist yet |
 | `DB_FILE` | unset | Overrides the database file path. Tests use `:memory:` |
 | `DEPLOYMENT_TOKEN` | required in production | First-run setup token and TOTP-based device approval. At least 32 base64url characters |
@@ -160,10 +161,11 @@ Configuration is read from environment variables, and from a `.env` file at the 
 | `RATE_LIMIT` | `true` | Set `false` to disable rate limits (local testing only) |
 | `WEB_DIST` | `apps/web/dist` | Built web client to serve |
 | `ENV_FILE` | unset | Alternative `.env` path |
-| `VAULT_DOMAIN` | `localhost` (compose) | Domain Caddy requests a certificate for |
+| `VAULT_DOMAIN` | `localhost` (compose) | Domain Caddy requests a certificate for (`--profile caddy`) |
+| `VAULTURI_PORT` | `3016` (compose) | Host port docker-compose publishes |
 | `VAULTURI_API` | `http://127.0.0.1:3016` | Vite dev proxy target for `npm run dev:web` |
 
-In production, a missing or invalid secret stops the server with a message that points to `npm run gen:secrets`. In development, the server generates ephemeral secrets with a warning. Data encrypted with ephemeral secrets is lost on restart, so use `npm run gen:secrets -- --write --dev` for a persistent local setup.
+In production, a missing or invalid secret stops the server with a message that points to `npm run gen:secrets`, unless `AUTO_SECRETS` is on (Docker), in which case `libs/autoSecrets.js` fills it from `secrets.env`, creating that file on first start. The values are never logged, only the file path. In development, the server generates ephemeral secrets with a warning. Data encrypted with ephemeral secrets is lost on restart, so use `npm run gen:secrets -- --write --dev` for a persistent local setup.
 
 ## 7. Running locally
 
@@ -181,7 +183,7 @@ npm run dev:server    # node --watch apps/server/index.js
 npm run dev:web       # Vite on http://localhost:5173, proxies /api and /ws to the API
 ```
 
-The WebSocket hub accepts `http://localhost` and `http://127.0.0.1` origins when `NODE_ENV` is not `production`. In production it accepts only `PUBLIC_ORIGIN`.
+The WebSocket hub accepts `http://localhost` and `http://127.0.0.1` origins when `NODE_ENV` is not `production`. In production it accepts only `PUBLIC_ORIGIN` when that is set, or otherwise an origin on the same host the request was sent to.
 
 ## 8. Tests
 

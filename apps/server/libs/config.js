@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { APP_NAME } from '@vaulturi/shared';
+import { loadOrCreateSecrets } from './autoSecrets.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverRoot = path.resolve(here, '..');
@@ -45,6 +46,8 @@ export function loadConfig(overrides = null) {
     port: int(env.PORT, 3016),
     host: env.HOST || '127.0.0.1',
     publicOrigin: env.PUBLIC_ORIGIN || `http://localhost:${int(env.PORT, 3016)}`,
+    // Unset: the WebSocket Origin check accepts the host the browser actually used (see libs/ws.js).
+    publicOriginSet: !!env.PUBLIC_ORIGIN,
     dataDir: path.resolve(repoRoot, env.DATA_DIR || DEFAULT_DATA_DIR),
     legacyDataDir: path.resolve(repoRoot, LEGACY_DATA_DIR),
     dbFile: env.DB_FILE || null, // ':memory:' in tests
@@ -64,10 +67,31 @@ export function loadConfig(overrides = null) {
     warnings,
   };
 
+  const tokenOk = () => cfg.deploymentToken.length >= 32 && b64uRe.test(cfg.deploymentToken);
+  const encKeyOk = () => !!cfg.serverEncKey && Buffer.from(cfg.serverEncKey, 'base64url').length === 32;
+  const jwtOk = () => !!cfg.jwtPrivateKeyPem && !!cfg.jwtPublicKeyPem;
+
+  // Docker: fill any missing secret from <dataDir>/secrets.env, generated on first start.
+  if (bool(env.AUTO_SECRETS, false) && !cfg.dbFile && !(tokenOk() && encKeyOk() && jwtOk())) {
+    const s = loadOrCreateSecrets(cfg.dataDir);
+    if (!tokenOk()) cfg.deploymentToken = s.values.DEPLOYMENT_TOKEN || '';
+    if (!encKeyOk()) cfg.serverEncKey = s.values.SERVER_ENC_KEY || '';
+    if (!jwtOk()) {
+      cfg.jwtPrivateKeyPem = Buffer.from(s.values.JWT_PRIVATE_KEY_B64 || '', 'base64').toString('utf8');
+      cfg.jwtPublicKeyPem = Buffer.from(s.values.JWT_PUBLIC_KEY_B64 || '', 'base64').toString('utf8');
+    }
+    cfg.secretsFile = s.file;
+    warnings.push(
+      s.created
+        ? `Generated server secrets in ${s.file}. The one-time setup token is DEPLOYMENT_TOKEN in that file.`
+        : `Using server secrets from ${s.file}.`,
+    );
+  }
+
   const missing = [];
-  if (!cfg.deploymentToken || cfg.deploymentToken.length < 32 || !b64uRe.test(cfg.deploymentToken)) missing.push('DEPLOYMENT_TOKEN');
-  if (!cfg.serverEncKey || Buffer.from(cfg.serverEncKey, 'base64url').length !== 32) missing.push('SERVER_ENC_KEY');
-  if (!cfg.jwtPrivateKeyPem || !cfg.jwtPublicKeyPem) missing.push('JWT_PRIVATE_KEY_B64/JWT_PUBLIC_KEY_B64');
+  if (!tokenOk()) missing.push('DEPLOYMENT_TOKEN');
+  if (!encKeyOk()) missing.push('SERVER_ENC_KEY');
+  if (!jwtOk()) missing.push('JWT_PRIVATE_KEY_B64/JWT_PUBLIC_KEY_B64');
 
   if (missing.length) {
     if (production) {
@@ -89,6 +113,6 @@ export function loadConfig(overrides = null) {
       warnings.push('DEV ONLY: ephemeral JWT keys.');
     }
   }
-  if (production && cfg.publicOrigin.startsWith('http://')) warnings.push('PUBLIC_ORIGIN is not https in production.');
+  if (production && cfg.publicOriginSet && cfg.publicOrigin.startsWith('http://')) warnings.push('PUBLIC_ORIGIN is not https in production.');
   return cfg;
 }

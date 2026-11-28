@@ -1,21 +1,39 @@
-# Vaulturi + Caddy (automatic HTTPS). Usage:
-#   npm run gen:secrets -- --write      # creates .env with fresh secrets
-#   edit .env: PUBLIC_ORIGIN=https://<your domain>, VAULT_DOMAIN=<your domain>
-#   docker compose up -d --build                  # build the image on this machine
-#   docker compose pull && docker compose up -d   # or use the prebuilt image from ghcr.io
-#                                                 # (needed on CPUs without SSSE3, see docs/DEVELOPER.md)
+# Vaulturi. Start it with:
+#   docker compose up -d
+# No .env needed: on first start the server generates its secrets in the data volume. Get the
+# one-time setup token with:
+#   docker compose exec vaulturi grep DEPLOYMENT_TOKEN /var/lib/vaulturi/secrets.env
+#
+# Browsers only allow the vault's encryption over HTTPS (or on localhost), so open it through your
+# own reverse proxy (Nginx Proxy Manager, Traefik, Caddy...) pointing at port 3016, or use the
+# bundled Caddy:  VAULT_DOMAIN=vault.example.com docker compose --profile caddy up -d
+#
+# Update:  git pull && docker compose up -d --build
+# Optional settings go in .env (all have defaults). See .env.example.
 services:
   vaulturi:
     build: .
     image: ${VAULTURI_IMAGE:-ghcr.io/ohmcodes/vaulturi:latest}
     restart: unless-stopped
-    env_file: .env
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
       DATA_DIR: /var/lib/vaulturi
-      TRUST_PROXY: "1"
-      REQUIRE_HTTPS: "true"
+      AUTO_SECRETS: "true"
+      # Behind one reverse proxy. Only that proxy should reach the port (see SECURITY.md).
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      REQUIRE_HTTPS: ${REQUIRE_HTTPS:-true}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      ALLOWED_IPS: ${ALLOWED_IPS:-}
+      APP_NAME: ${APP_NAME:-Vaulturi}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Leave empty to use the generated secrets.env. Set them to manage secrets yourself.
+      DEPLOYMENT_TOKEN: ${DEPLOYMENT_TOKEN:-}
+      SERVER_ENC_KEY: ${SERVER_ENC_KEY:-}
+      JWT_PRIVATE_KEY_B64: ${JWT_PRIVATE_KEY_B64:-}
+      JWT_PUBLIC_KEY_B64: ${JWT_PUBLIC_KEY_B64:-}
+    ports:
+      - "${VAULTURI_PORT:-3016}:3016"
     volumes:
       - vaulturi-data:/var/lib/vaulturi
     read_only: true
@@ -24,12 +42,12 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    expose:
-      - "3016"
     networks: [internal]
 
+  # Optional HTTPS with automatic certificates: docker compose --profile caddy up -d
   caddy:
     image: caddy:2-alpine
+    profiles: [caddy]
     restart: unless-stopped
     depends_on: [vaulturi]
     ports:

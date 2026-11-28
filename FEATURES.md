@@ -101,7 +101,8 @@ Status key: `[x]` done, `[ ]` planned or not yet done. Mobile items are marked "
 - [x] WebSocket hub with origin check, auth timeout and session re-validation
 - [x] Health endpoint (`/api/health`)
 - [x] Docker image (multi-stage, non-root, read-only container, healthcheck)
-- [x] Docker Compose with Caddy for automatic HTTPS
+- [x] One-command Docker start (`docker compose up -d`): secrets generated in the data volume, no `.env` needed
+- [x] Optional bundled Caddy for automatic HTTPS (`--profile caddy`)
 - [x] Secret generator script (`npm run gen:secrets`)
 - [ ] Docker image built and run end to end (not yet tested on a Docker host)
 - [ ] Offline read-only cache of the vault on clients

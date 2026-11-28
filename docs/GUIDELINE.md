@@ -90,6 +90,19 @@ Cross-device copy is a feature, and a store of clipboard history would be a liab
 payload is encrypted with the vault key, so the server only forwards ciphertext. The last clip is
 held for 60 s so a phone that reconnects slightly late still gets it.
 
+### Why may Docker generate its own secrets (`AUTO_SECRETS`)?
+A self-hoster should be able to run `docker compose up -d` like any other app, without Node on the
+host to run `gen:secrets`. The server secrets only protect the 2FA seed, sessions and the setup
+gate; vault contents stay end-to-end encrypted with keys the server never has. Keeping them in the
+data volume (mode 600, `wx` so they are never overwritten) is a fair trade for that. Rules: values
+from the environment always win, values are never logged (only the file path), and outside Docker
+production still fails closed when a secret is missing.
+
+### Why is `PUBLIC_ORIGIN` optional?
+It only feeds the WebSocket `Origin` check and the cookie `secure` flag. When unset, the check
+compares the `Origin` host with the request's own `Host`, which still refuses pages from other
+sites. Setting it pins one origin and is stricter.
+
 ## Folder conventions
 
 ```
