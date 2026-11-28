@@ -120,6 +120,18 @@ ipcMain.handle('clip:copySecret', (e, text, clearAfterSec) => {
   return true;
 });
 
+// 2FA auto-paste. The page has no clipboard-read permission; this returns the clipboard only when
+// it is exactly a 6-digit code, so the vault page can never read anything else from it.
+let lastOtpRead = 0;
+ipcMain.handle('clip:readOtp', (e) => {
+  if (!fromVault(e)) return null;
+  // At most one read every 2 s: enough for focusing a 2FA field, useless for polling the clipboard.
+  if (Date.now() - lastOtpRead < 2000) return null;
+  lastOtpRead = Date.now();
+  const t = clipboard.readText().replace(/[\s-]/g, '');
+  return /^\d{6}$/.test(t) ? t : null;
+});
+
 ipcMain.handle('config:get', (e) => (fromSetup(e) ? loadConfig(app) : null));
 ipcMain.handle('config:set', (e, serverUrl) => {
   if (!fromSetup(e)) return { ok: false, error: 'forbidden' };

@@ -7,7 +7,7 @@ import { forbidden, unauthorized, conflict } from '../libs/errors.js';
 import {
   getOwner, assertNotLocked, recordFailure, resetFailures, checkOwnerTotp, consumeRecoveryCode, remainingRecoveryCodes,
 } from './owner.js';
-import { createSession, grantStepUp } from './sessions.js';
+import { createSession, grantStepUp, getUnlockShare, wipeUnlockShare } from './sessions.js';
 import { audit } from './audit.js';
 
 const CHALLENGE_TTL = 2 * 60_000;
@@ -79,6 +79,32 @@ export async function login(ctx, body, ip) {
     usedRecovery,
     recoveryCodesLeft: remainingRecoveryCodes(ctx),
   };
+}
+
+/** 2FA-only unlock of an existing session (web, after a page refresh). Same checks as step-up. */
+export function quickUnlock(ctx, auth, { otp }, ip) {
+  assertNotLocked(ctx);
+  const got = getUnlockShare(ctx, auth.sid);
+  if (!got) throw unauthorized('quick_unlock_unavailable', 'Sign in with your master password.');
+  // Server-side limits, checked before the TOTP so no code is spent: idle since the last
+  // authenticated request (a closed tab makes none) and a hard maximum age since the full login.
+  const now = Date.now();
+  if (now - auth.lastActiveAt > ctx.cfg.quickUnlockIdleMs || now - got.issuedAt > ctx.cfg.quickUnlockMaxMs) {
+    wipeUnlockShare(ctx, auth.sid);
+    audit(ctx, 'quick_unlock_expired', { deviceId: auth.deviceId, ip });
+    throw unauthorized('quick_unlock_unavailable', 'Sign in with your master password.');
+  }
+  const { share } = got;
+  if (!checkOwnerTotp(ctx, otp)) {
+    recordFailure(ctx);
+    audit(ctx, 'quick_unlock_failed', { deviceId: auth.deviceId, ip });
+    throw unauthorized('bad_otp', 'That 2FA code did not match.');
+  }
+  resetFailures(ctx);
+  const revealUntil = grantStepUp(ctx, auth.sid);
+  audit(ctx, 'quick_unlock', { deviceId: auth.deviceId, ip });
+  const o = getOwner(ctx);
+  return { share, revealUntil, vault: { wrappedVaultKey: o.wrapped_vault_key, kdf: { salt: o.kdf_salt, params: JSON.parse(o.kdf_params) } } };
 }
 
 export function stepUp(ctx, auth, { otp }, ip) {

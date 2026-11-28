@@ -3,6 +3,7 @@ import { validate, clientIp, limiter } from '../libs/middleware.js';
 import * as S from '../functions/schemas.js';
 import { setupStatus, beginSetup, completeSetup } from '../functions/setup.js';
 import { sendSession } from './sessionResponse.js';
+import { issueUnlockShare } from '../functions/sessions.js';
 
 export default function setupRoutes(ctx) {
   const r = Router();
@@ -16,7 +17,11 @@ export default function setupRoutes(ctx) {
 
   r.post('/complete', strict, validate(S.setupComplete), async (req, res) => {
     const { deviceId, recoveryCodes, session } = await completeSetup(ctx, req.body, clientIp(req));
-    sendSession(ctx, res, req.body.client, session, { deviceId, recoveryCodes });
+    sendSession(ctx, res, req.body.client, session, {
+      deviceId,
+      recoveryCodes,
+      ...(req.body.client === 'app' ? {} : { unlockShare: issueUnlockShare(ctx, session.sid) }),
+    });
   });
 
   return r;

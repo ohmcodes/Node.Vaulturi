@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { validate, clientIp, limiter, requireAuth } from '../libs/middleware.js';
 import { unauthorized } from '../libs/errors.js';
 import * as S from '../functions/schemas.js';
-import { prelogin, issueChallenge, login, stepUp } from '../functions/auth.js';
-import { rotateRefresh, revokeSession, endStepUp, sessionIdForRefresh } from '../functions/sessions.js';
+import { prelogin, issueChallenge, login, stepUp, quickUnlock } from '../functions/auth.js';
+import { rotateRefresh, revokeSession, endStepUp, sessionIdForRefresh, issueUnlockShare } from '../functions/sessions.js';
 import { audit } from '../functions/audit.js';
 import { sendSession, refreshCookieName, cookieOptions } from './sessionResponse.js';
 
@@ -23,6 +23,8 @@ export default function authRoutes(ctx) {
       vault: out.vault,
       usedRecovery: out.usedRecovery,
       recoveryCodesLeft: out.recoveryCodesLeft,
+      // Web only: server half of the 2FA-only unlock after a page refresh.
+      ...(req.body.client === 'app' ? {} : { unlockShare: issueUnlockShare(ctx, out.session.sid) }),
     });
   });
 
@@ -69,6 +71,11 @@ export default function authRoutes(ctx) {
 
   r.post('/step-up', loginLimit, auth, validate(S.stepUp), (req, res) => {
     res.json(stepUp(ctx, req.auth, req.body, clientIp(req)));
+  });
+
+  /** Web, after a page refresh: TOTP releases this session's quick-unlock share. */
+  r.post('/quick-unlock', loginLimit, auth, validate(S.stepUp), (req, res) => {
+    res.json(quickUnlock(ctx, req.auth, req.body, clientIp(req)));
   });
 
   /** End the reveal window early (e.g. "hide all" button or client lock). */

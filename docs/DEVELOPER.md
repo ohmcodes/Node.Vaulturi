@@ -155,6 +155,8 @@ Configuration is read from environment variables, and from a `.env` file at the 
 | `REQUIRE_HTTPS` | `true` in production, else `false` | Reject non-HTTPS requests with 426 and send HSTS |
 | `ALLOWED_IPS` | empty (allow all) | Comma-separated IPs or CIDRs |
 | `REVEAL_WINDOW_MINUTES` | `5` | How long a 2FA step-up keeps secrets revealable |
+| `QUICK_UNLOCK_IDLE_MINUTES` | `15` | Server-side idle limit for the 2FA-only unlock after a web refresh (no authenticated request for this long: master password again) |
+| `QUICK_UNLOCK_MAX_HOURS` | `12` | Hard maximum age of a session's quick-unlock share after the full login |
 | `ACCESS_TTL_MINUTES` | `10` | Access token lifetime |
 | `REFRESH_TTL_DAYS` | `14` | Refresh token and session lifetime |
 | `LOG_LEVEL` | `info` in production, `debug` otherwise | `fatal`, `error`, `warn`, `info`, `debug` |

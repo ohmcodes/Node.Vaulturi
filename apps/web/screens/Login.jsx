@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { deriveMasterKeys, unwrapVaultKey, signLogin } from '@vaulturi/crypto';
 import { POST } from '../libs/api.js';
 import { getProfile, saveProfile, forgetDevice } from '../libs/deviceStore.js';
+import { rememberSession } from '../libs/quickUnlock.js';
 import { Logo, Field, OtpInput, PasswordInput, errMsg } from './ui.jsx';
 
 const REASONS = {
@@ -52,6 +53,7 @@ export default function Login({ appName, device, reason, onUnlocked }) {
       const r = await POST('/api/auth/login', body, { auth: false });
       const key = await unwrapVaultKey(encKey, r.vault.wrappedVaultKey);
       await saveProfile({ username, secretKey: profile?.secretKey ? sk : undefined });
+      await rememberSession({ sid: r.sid, share: r.unlockShare, encKey, wrappedVaultKey: r.vault.wrappedVaultKey });
       setPw('');
       onUnlocked({ accessToken: r.accessToken, sid: r.sid, revealUntil: r.revealUntil, key, wrappedVaultKey: r.vault.wrappedVaultKey, kdf: r.vault.kdf, usedRecovery: r.usedRecovery, recoveryCodesLeft: r.recoveryCodesLeft });
     } catch (e2) {

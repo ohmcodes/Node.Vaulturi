@@ -36,7 +36,40 @@ export function Modal({ children, onClose, wide }) {
   );
 }
 
+/** Back to the list. Only shown when the list is hidden (narrow screens). */
+export function BackButton({ onClick }) {
+  return (
+    <button type="button" className="btn ghost narrow-only" onClick={onClick} aria-label="Back">←</button>
+  );
+}
+
+/** A 6-digit code on the clipboard, or null. Desktop: main process returns only such a code. */
+async function clipboardOtp() {
+  try {
+    const t = window.vaulturiDesktop?.readOtp ? await window.vaulturiDesktop.readOtp() : await navigator.clipboard?.readText?.();
+    const code = String(t || '').replace(/[\s-]/g, '');
+    return /^\d{6}$/.test(code) ? code : null;
+  } catch {
+    return null; // permission denied or unsupported: type it
+  }
+}
+
+// Codes already auto-submitted once. A stale code left on the clipboard is still filled in, but
+// never submitted again on its own, so it cannot burn failed attempts toward the account lockout.
+const autoSubmitted = new Set();
+
 export function OtpInput({ value, onChange, autoFocus = true, onComplete }) {
+  // Auto-paste: when the field gets focus and is empty, take a 6-digit code from the clipboard.
+  const onFocus = async () => {
+    if (value) return;
+    const code = await clipboardOtp();
+    if (!code) return;
+    onChange(code);
+    if (onComplete && !autoSubmitted.has(code)) {
+      autoSubmitted.add(code);
+      onComplete(code);
+    }
+  };
   return (
     <input
       className="input otp"
@@ -45,6 +78,7 @@ export function OtpInput({ value, onChange, autoFocus = true, onComplete }) {
       maxLength={6}
       placeholder="000000"
       autoFocus={autoFocus}
+      onFocus={onFocus}
       value={value}
       onChange={(e) => {
         const v = e.target.value.replace(/\D/g, '').slice(0, 6);

@@ -91,4 +91,45 @@ export const aad = {
   itemSecret: (id) => `vaulturi/item/${id}/secret`,
   settings: () => 'vaulturi/settings',
   clip: (clipId) => `vaulturi/clip/${clipId}`,
+  quickUnlockInner: (sid) => `vaulturi/quick-unlock/${sid}/share`,
+  quickUnlockOuter: (sid) => `vaulturi/quick-unlock/${sid}/device`,
 };
+
+// ---------- quick unlock (2FA only, same session, e.g. after a page refresh) ----------
+// The raw vault key is encrypted twice: inside with a 32-byte share the SERVER holds for this
+// session and releases only after a valid TOTP; outside with a NON-EXTRACTABLE key that never
+// leaves this browser. Neither side alone can open it. New functions: existing outputs unchanged.
+
+/** A device-held AES key for quick unlock. Non-extractable: page script can use it, never read it. */
+export async function generateLocalKey() {
+  return subtle().generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+export async function sealVaultKeyForQuickUnlock({ encKey, wrappedVaultKey, localKey, share, sid }) {
+  const raw = await decryptBytes(encKey, wrappedVaultKey, VAULT_KEY_AAD);
+  const shareRaw = fromB64u(share);
+  try {
+    if (raw.length !== 32 || shareRaw.length !== 32) throw new Error('bad key length');
+    const inner = await encryptBytes(await importAes(shareRaw), raw, aad.quickUnlockInner(sid));
+    return await encryptBytes(localKey, utf8(inner), aad.quickUnlockOuter(sid));
+  } finally {
+    wipe(raw);
+    wipe(shareRaw);
+  }
+}
+
+export async function openQuickUnlock({ sealed, localKey, share, sid }) {
+  const inner = await decryptBytes(localKey, sealed, aad.quickUnlockOuter(sid));
+  const shareRaw = fromB64u(share);
+  let raw = null;
+  try {
+    if (shareRaw.length !== 32) throw new Error('bad share');
+    raw = await decryptBytes(await importAes(shareRaw), fromUtf8(inner), aad.quickUnlockInner(sid));
+    if (raw.length !== 32) throw new Error('bad vault key');
+    return await importAes(raw);
+  } finally {
+    wipe(inner);
+    wipe(shareRaw);
+    if (raw) wipe(raw);
+  }
+}

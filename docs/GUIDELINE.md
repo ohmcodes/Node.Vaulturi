@@ -51,6 +51,16 @@ or a password-only unlock without 2FA. Both weaken the model. Signing out on loc
 and strong. Unlock costs about one second of Argon2 plus a TOTP code. If this becomes annoying,
 the right next step is **passkeys** (WebAuthn PRF), not caching keys.
 
+### Then why does a page refresh only ask for 2FA (quick unlock)?
+Losing the vault on every refresh was the most common complaint, so the web client does cache the
+vault key, but never in a form anything can open alone: sealed under a server share (released
+only for a TOTP) and a non-extractable browser key. It is limited to the *same tab and session*
+and to the idle limit, so Lock and auto-lock still mean "master password next time". Rules: the
+share is per session and wiped on revoke; the browser record is wiped on every `lock()`
+(`libs/vault.jsx`), on idle at boot (`App.jsx`), and when switching to the full login; never put
+the raw vault key or the share in `sessionStorage`/`localStorage`. Passkeys (WebAuthn PRF) remain
+the better long-term answer.
+
 ### Why `node:sqlite` instead of better-sqlite3 or Postgres?
 Single owner, small data, and no native build step on Windows or Alpine. The DB file is the whole
 state, which makes backups a single `VACUUM INTO`. Migrations are an append-only array in

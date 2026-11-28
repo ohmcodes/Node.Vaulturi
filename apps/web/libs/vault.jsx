@@ -6,6 +6,7 @@ import { splitFields, CLIENT_DEFAULTS } from '@vaulturi/shared';
 import { GET, POST, PUT, DEL, setAccessToken, setSessionId, setApiHandlers, refreshSession, logoutSession } from './api.js';
 import { connectSocket } from './socket.js';
 import { copyText } from './clipboard.js';
+import { forgetSession, touch } from './quickUnlock.js';
 
 const VaultCtx = createContext(null);
 export const useVault = () => useContext(VaultCtx);
@@ -154,6 +155,7 @@ export function VaultProvider({ children, onLocked }) {
   const lock = useCallback(async (reason = 'manual') => {
     if (!vaultKey.current) return; // already locked (e.g. our own logout echoed back over the socket)
     vaultKey.current = null;
+    await forgetSession(); // next unlock needs the master password again
     // Close the socket first so the server's "session revoked" echo doesn't trigger a second lock.
     socket.current?.close();
     socket.current = null;
@@ -220,7 +222,8 @@ export function VaultProvider({ children, onLocked }) {
   useEffect(() => {
     if (!unlocked) return undefined;
     const t = setInterval(async () => {
-      if (!(await refreshSession().catch(() => false))) lock('expired');
+      if (!(await refreshSession().catch(() => false))) return lock('expired');
+      GET('/api/vault/account').catch(() => {}); // authenticated request: keeps quick unlock's server idle clock fresh
     }, 8 * 60_000);
     return () => clearInterval(t);
   }, [unlocked, lock]);
@@ -233,6 +236,7 @@ export function VaultProvider({ children, onLocked }) {
     const reset = () => {
       clearTimeout(timer);
       timer = setTimeout(() => lock('idle'), ms);
+      touch(ms); // a refresh after the idle limit still needs the master password
     };
     const events = ['mousemove', 'keydown', 'pointerdown', 'touchstart', 'scroll'];
     events.forEach((e) => window.addEventListener(e, reset, { passive: true }));

@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GET, POST, PATCH } from '../libs/api.js';
 import { useVault } from '../libs/vault.jsx';
-import { errMsg } from './ui.jsx';
+import { BackButton, errMsg } from './ui.jsx';
 
 const STATUS = { approved: 'ok', pending: 'warn', revoked: 'bad' };
 
-export default function Devices() {
+export default function Devices({ onBack }) {
   const v = useVault();
   const [devices, setDevices] = useState([]);
   const [err, setErr] = useState('');
@@ -38,7 +38,7 @@ export default function Devices() {
 
   return (
     <>
-      <div className="head"><h2 style={{ margin: 0, fontSize: 18 }}>Devices</h2><span className="spacer" /><button className="btn sm" onClick={load}>Refresh</button></div>
+      <div className="head"><BackButton onClick={onBack} /><h2 style={{ margin: 0, fontSize: 18 }}>Devices</h2><span className="spacer" /><button className="btn sm" onClick={load}>Refresh</button></div>
       <div className="body stack">
         <p className="muted">
           Only approved devices can sign in. A new device shows a fingerprint. Approve it only if the fingerprint matches what that device shows.

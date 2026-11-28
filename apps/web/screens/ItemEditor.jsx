@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CATEGORIES, getCategory, generatePassword } from '@vaulturi/shared';
 import { useVault } from '../libs/vault.jsx';
-import { Field, PasswordInput, StrengthMeter, errMsg, readTextFile } from './ui.jsx';
+import { BackButton, Field, PasswordInput, StrengthMeter, errMsg, readTextFile } from './ui.jsx';
 
 const NEW_CATEGORY = '__new__';
 
@@ -89,6 +89,7 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
   return (
     <>
       <div className="head">
+        <BackButton onClick={onCancel} />
         <h2 style={{ margin: 0, fontSize: 18 }}>{item ? 'Edit item' : 'New item'}</h2>
       </div>
       <form className="body stack" onSubmit={save}>

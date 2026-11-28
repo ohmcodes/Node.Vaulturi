@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useVault } from '../libs/vault.jsx';
-import { errMsg } from './ui.jsx';
+import { BackButton, errMsg } from './ui.jsx';
 
-export default function Trash() {
+export default function Trash({ onBack }) {
   const v = useVault();
   const [items, setItems] = useState([]);
   const [err, setErr] = useState('');
@@ -15,7 +15,7 @@ export default function Trash() {
 
   return (
     <>
-      <div className="head"><h2 style={{ margin: 0, fontSize: 18 }}>Trash</h2></div>
+      <div className="head"><BackButton onClick={onBack} /><h2 style={{ margin: 0, fontSize: 18 }}>Trash</h2></div>
       <div className="body stack">
         <p className="muted">Deleted items stay here until you delete them for good, which needs a 2FA step-up.</p>
         {err && <div className="error">{err}</div>}

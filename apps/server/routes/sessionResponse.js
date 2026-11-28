@@ -19,8 +19,6 @@ export function sendSession(ctx, res, client, session, extra = {}) {
   const body = {
     ...extra,
     sid: session.sid,
-    sid: session.sid,
-    sid: session.sid,
     accessToken: session.accessToken,
     expiresIn: session.expiresIn,
     revealUntil: session.revealUntil,

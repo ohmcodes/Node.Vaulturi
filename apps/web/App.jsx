@@ -1,11 +1,13 @@
 // Top-level state machine: boot -> setup | enroll | login -> vault.
 import { useCallback, useEffect, useState } from 'react';
-import { GET } from './libs/api.js';
+import { GET, setSessionId, logoutSession } from './libs/api.js';
+import { pendingQuickUnlock, forgetSession } from './libs/quickUnlock.js';
 import { getDevice } from './libs/deviceStore.js';
 import { VaultProvider, useVault } from './libs/vault.jsx';
 import Setup from './screens/Setup.jsx';
 import Enroll from './screens/Enroll.jsx';
 import Login from './screens/Login.jsx';
+import QuickUnlock from './screens/QuickUnlock.jsx';
 import Vault from './screens/Vault.jsx';
 import Overlays from './screens/Overlays.jsx';
 
@@ -15,6 +17,8 @@ function Router({ lockReason }) {
   const [appName, setAppName] = useState('Vaulturi');
   const [device, setDevice] = useState(null);
   const [err, setErr] = useState('');
+  const [quickSid, setQuickSid] = useState(null);
+  const [bootReason, setBootReason] = useState(null);
 
   const boot = useCallback(async () => {
     setErr('');
@@ -26,6 +30,19 @@ function Router({ lockReason }) {
       const d = await getDevice();
       setDevice(d || null);
       if (!d || d.status !== 'approved') return setPhase('enroll');
+      // Same tab after a refresh: 2FA only. Past the idle limit: end that session, full login.
+      const q = await pendingQuickUnlock();
+      if (q?.sid) {
+        setQuickSid(q.sid);
+        return setPhase('quick');
+      }
+      if (q?.expiredSid) {
+        setSessionId(q.expiredSid);
+        await logoutSession();
+        setSessionId(null);
+        await forgetSession(q.expiredSid);
+        setBootReason('idle');
+      }
       setPhase('login');
     } catch (e) {
       setErr(e.status === 403 ? 'This network is not allowed to reach the vault.' : `Cannot reach the vault server (${e.message}).`);
@@ -59,7 +76,10 @@ function Router({ lockReason }) {
   if (phase === 'boot') return <div className="center muted">Loading...</div>;
   if (phase === 'setup') return <Setup appName={appName} onDone={async (s) => { await getDevice().then(setDevice); onUnlocked(s); }} />;
   if (phase === 'enroll') return <Enroll appName={appName} device={device} onApproved={() => boot()} />;
-  if (phase === 'login' || !v.unlocked) return <Login appName={appName} device={device} reason={lockReason} onUnlocked={onUnlocked} />;
+  if (phase === 'quick' && !v.unlocked) {
+    return <QuickUnlock appName={appName} device={device} sid={quickSid} onUnlocked={onUnlocked} onFullLogin={(r) => { setBootReason(r); setPhase('login'); }} />;
+  }
+  if (phase === 'login' || !v.unlocked) return <Login appName={appName} device={device} reason={lockReason || bootReason} onUnlocked={onUnlocked} />;
   return <Vault appName={appName} />;
 }
 

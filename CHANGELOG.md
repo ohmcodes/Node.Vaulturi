@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Quick unlock: refreshing the page in the same tab only asks for your 2FA code. A new tab, Lock, the idle timeout (also across refreshes) and sign-out still need the master password + 2FA. The vault key is sealed with a server share released only for a valid TOTP and a non-extractable browser key (new `POST /api/auth/quick-unlock`, `sessions.unlock_share` column).
+- 2FA auto-paste: focusing a 2FA field fills in a 6-digit code from the clipboard (desktop app: through a main-process helper that only ever returns a 6-digit code).
+- Back button on every screen when the list is hidden (phones and narrow windows): generator, devices, activity log, trash, settings, item and editor.
 - Remote Access category for RustDesk, AnyDesk, TeamViewer, RDP and VNC: app, remote ID or address, user, ID/relay server, password, unattended password and server key.
 - Backup codes field on Logins (and on Social Media, now labelled "Backup / recovery codes"). Paste the codes or import the `.txt` file a site gives you. When revealed, the codes can be copied or downloaded again.
 - "+ New category..." in the item editor's category menu creates a custom category without leaving the editor.

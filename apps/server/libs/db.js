@@ -78,6 +78,11 @@ const MIGRATIONS = [
   CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
   CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
   `,
+  // v2: quick unlock. Server half of the web client's 2FA-only unlock (encrypted with SERVER_ENC_KEY),
+  // when it was issued (hard max age) and the last authenticated request (server-side idle limit).
+  `ALTER TABLE sessions ADD COLUMN unlock_share TEXT;
+   ALTER TABLE sessions ADD COLUMN unlock_share_at INTEGER;
+   ALTER TABLE sessions ADD COLUMN last_active_at INTEGER;`,
 ];
 
 /**
