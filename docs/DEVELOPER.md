@@ -165,7 +165,7 @@ Configuration is read from environment variables, and from a `.env` file at the 
 | `VAULTURI_PORT` | `3016` (compose) | Host port docker-compose publishes |
 | `VAULTURI_API` | `http://127.0.0.1:3016` | Vite dev proxy target for `npm run dev:web` |
 
-In production, a missing or invalid secret stops the server with a message that points to `npm run gen:secrets`, unless `AUTO_SECRETS` is on (Docker), in which case `libs/autoSecrets.js` fills it from `secrets.env`, creating that file on first start. The values are never logged, only the file path. In development, the server generates ephemeral secrets with a warning. Data encrypted with ephemeral secrets is lost on restart, so use `npm run gen:secrets -- --write --dev` for a persistent local setup.
+In production, a missing or invalid secret stops the server with a message that points to `npm run gen:secrets`, unless `AUTO_SECRETS` is on (Docker), in which case `libs/autoSecrets.js` fills it from `secrets.env`, creating that file on first start. The values are never logged, only the file path. `apps/server/bin/setup-token.js` (`npm run setup-token`) prints the resolved `DEPLOYMENT_TOKEN` to stdout on request, using the same resolution. In development, the server generates ephemeral secrets with a warning. Data encrypted with ephemeral secrets is lost on restart, so use `npm run gen:secrets -- --write --dev` for a persistent local setup.
 
 ## 7. Running locally
 

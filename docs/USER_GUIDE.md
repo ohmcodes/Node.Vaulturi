@@ -20,7 +20,7 @@ Vaulturi is a single-owner vault. One account, one master password, one Secret K
 
 ## 1. First-time setup
 
-You need the server running and its `DEPLOYMENT_TOKEN`. With Docker, get it on the server with `docker compose exec vaulturi grep DEPLOYMENT_TOKEN /var/lib/vaulturi/secrets.env`. Without Docker, it is in the `.env` file created by `npm run gen:secrets`.
+You need the server running and its `DEPLOYMENT_TOKEN`. With Docker, get it on the server with `docker compose exec vaulturi node apps/server/bin/setup-token.js`. Without Docker, it is in the `.env` file created by `npm run gen:secrets`.
 
 1. Open your vault address in a browser (for example `https://vault.example.com`).
 2. **Token:** paste the deployment token. Setup then shows a 2FA QR code.

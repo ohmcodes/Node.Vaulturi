@@ -56,10 +56,10 @@ Never commit `.env`, the `vaulturi-data/` folder or any file that contains real 
 ```bash
 git clone https://github.com/ohmcodes/Node.Vaulturi.git && cd Node.Vaulturi
 docker compose up -d
-docker compose exec vaulturi grep DEPLOYMENT_TOKEN /var/lib/vaulturi/secrets.env   # one-time setup token
+docker compose exec vaulturi node apps/server/bin/setup-token.js   # one-time setup token
 ```
 
-That's all. Compose pulls the prebuilt image from `ghcr.io/ohmcodes/vaulturi` (built for amd64 and arm64 by `.github/workflows/docker.yml` on every push to `main`), so the server builds nothing. No `.env` and no Node on the host either: on first start the server generates its secrets in `/var/lib/vaulturi/secrets.env` inside the `vaulturi-data` volume and reuses them on every restart. Vaulturi listens on port 3016 (`VAULTURI_PORT` changes it). The container runs as a non-root user with a read-only filesystem and all capabilities dropped.
+That's all. Compose pulls the prebuilt image from `ghcr.io/ohmcodes/vaulturi` (built for amd64 and arm64 by `.github/workflows/docker.yml` on every push to `main`), so the server builds nothing. The token command prints the setup token whether it came from the generated `secrets.env`, from a `.env` next to `docker-compose.yaml` (secrets set there win, and then no `secrets.env` is created), or from the environment. No `.env` and no Node on the host either: on first start the server generates its secrets in `/var/lib/vaulturi/secrets.env` inside the `vaulturi-data` volume and reuses them on every restart. Vaulturi listens on port 3016 (`VAULTURI_PORT` changes it). The container runs as a non-root user with a read-only filesystem and all capabilities dropped.
 
 **HTTPS is required.** Browsers only allow the vault's encryption on HTTPS (or `localhost`), so put it behind HTTPS:
 

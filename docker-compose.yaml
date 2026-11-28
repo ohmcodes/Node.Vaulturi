@@ -3,7 +3,7 @@
 # This pulls the prebuilt image (ghcr.io, built by .github/workflows/docker.yml), so the server does
 # not build anything and no .env is needed: on first start the server generates its secrets in the
 # data volume. Get the one-time setup token with:
-#   docker compose exec vaulturi grep DEPLOYMENT_TOKEN /var/lib/vaulturi/secrets.env
+#   docker compose exec vaulturi node apps/server/bin/setup-token.js
 #
 # Browsers only allow the vault's encryption over HTTPS (or on localhost), so open it through your
 # own reverse proxy (Nginx Proxy Manager, Traefik, Caddy...) pointing at port 3016, or use the
