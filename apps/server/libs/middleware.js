@@ -19,7 +19,7 @@ export function clientIp(req) {
   return (req.ip || req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
 }
 
-function ipInCidr(ip, cidr) {
+export function ipInCidr(ip, cidr) {
   const [range, bitsS] = cidr.split('/');
   if (!bitsS) return ip === range;
   const family = net.isIPv6(range) ? 'ipv6' : 'ipv4';
@@ -31,6 +31,18 @@ function ipInCidr(ip, cidr) {
     return false;
   }
 }
+
+/** Client IP for raw Node requests (WebSocket upgrade), using the same trust-proxy hop count as Express. */
+export function rawClientIp(req, trustProxy) {
+  const chain = [req.socket.remoteAddress || ''];
+  if (trustProxy > 0) {
+    const xff = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean).reverse();
+    chain.push(...xff);
+  }
+  return chain[Math.min(trustProxy, chain.length - 1)].replace(/^::ffff:/, '');
+}
+
+export const ipAllowed = (cfg, ip) => !cfg.allowedIps.length || cfg.allowedIps.some((c) => ipInCidr(ip, c));
 
 export const ipAllowlist = (cfg) => (req, _res, next) => {
   if (!cfg.allowedIps.length) return next();

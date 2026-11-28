@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1.7
+# ---------- build the web client ----------
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY packages/crypto/package.json packages/crypto/
+COPY packages/shared/package.json packages/shared/
+COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
+COPY apps/desktop/package.json apps/desktop/
+RUN npm ci --workspace @vaulturi/web --workspace @vaulturi/server --include-workspace-root --ignore-scripts
+COPY packages packages
+COPY apps/web apps/web
+RUN npm run build -w @vaulturi/web
+
+# ---------- production dependencies only ----------
+FROM node:24-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY packages/crypto/package.json packages/crypto/
+COPY packages/shared/package.json packages/shared/
+COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
+COPY apps/desktop/package.json apps/desktop/
+RUN npm ci --omit=dev --workspace @vaulturi/server --ignore-scripts && npm cache clean --force
+
+# ---------- runtime ----------
+FROM node:24-alpine
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=8787 \
+    DATA_DIR=/data \
+    WEB_DIST=/app/apps/web/dist
+WORKDIR /app
+COPY --from=deps /app/node_modules node_modules
+COPY packages packages
+COPY apps/server apps/server
+COPY --from=build /app/apps/web/dist apps/web/dist
+COPY package.json ./
+RUN rm -rf apps/server/test && mkdir -p /data && chown node:node /data
+USER node
+VOLUME ["/data"]
+EXPOSE 8787
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8787/api/health || exit 1
+CMD ["node", "apps/server/index.js"]

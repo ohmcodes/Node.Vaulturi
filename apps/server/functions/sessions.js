@@ -34,7 +34,13 @@ export async function rotateRefresh(ctx, refreshToken, ip) {
   ctx.db.prepare('UPDATE sessions SET refresh_hash = ? WHERE id = ?').run(ctx.keys.mac(next), s.id);
   ctx.db.prepare('UPDATE devices SET last_seen_at = ?, last_ip = ? WHERE id = ?').run(Date.now(), ip, s.device_id);
   const accessToken = await ctx.tokens.signAccess({ sid: s.id, did: s.device_id });
-  return { accessToken, refreshToken: next, expiresIn: ctx.cfg.accessTtlSec, revealUntil: s.step_up_until, deviceId: s.device_id };
+  return { sid: s.id, accessToken, refreshToken: next, expiresIn: ctx.cfg.accessTtlSec, revealUntil: s.step_up_until, deviceId: s.device_id };
+}
+
+/** Find the live session a refresh token belongs to (logout without a valid access token). */
+export function sessionIdForRefresh(ctx, refreshToken) {
+  const r = ctx.db.prepare('SELECT id FROM sessions WHERE refresh_hash = ? AND revoked_at IS NULL').get(ctx.keys.mac(refreshToken));
+  return r?.id ?? null;
 }
 
 export function grantStepUp(ctx, sid) {

@@ -31,7 +31,9 @@ export default function vaultRoutes(ctx) {
     res.json(await Account.changePassword(ctx, req.body, req.auth, clientIp(req)));
   });
   r.post('/account/totp/begin', stepUp, (req, res) => res.json(Account.beginTotpReset(ctx, req.auth)));
-  r.post('/account/totp/confirm', stepUp, validate(S.totpConfirm), (req, res) => {
+  // No step-up on confirm: the ticket is bound to this session and was issued under step-up, and
+  // setting up a new authenticator may take longer than the reveal window.
+  r.post('/account/totp/confirm', validate(S.totpConfirm), (req, res) => {
     res.json(Account.confirmTotpReset(ctx, req.body, req.auth, clientIp(req)));
   });
   r.post('/account/recovery-codes', stepUp, (req, res) => res.json(Account.regenerateRecoveryCodes(ctx, req.auth, clientIp(req))));

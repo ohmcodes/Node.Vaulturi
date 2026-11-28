@@ -206,7 +206,7 @@ export default function Setup({ appName, onDone }) {
               <input type="checkbox" checked={codesSaved} onChange={(e) => setCodesSaved(e.target.checked)} />
               I saved my recovery codes
             </label>
-            <button className="btn primary" disabled={!codesSaved} onClick={() => onDone({ accessToken: result.accessToken, revealUntil: result.revealUntil, key: result.key, wrappedVaultKey: result.wrappedVaultKey, kdf: result.kdf })}>
+            <button className="btn primary" disabled={!codesSaved} onClick={() => onDone({ accessToken: result.accessToken, sid: result.sid, revealUntil: result.revealUntil, key: result.key, wrappedVaultKey: result.wrappedVaultKey, kdf: result.kdf })}>
               Open my vault
             </button>
           </div>

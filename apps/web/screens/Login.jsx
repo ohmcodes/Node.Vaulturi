@@ -53,7 +53,7 @@ export default function Login({ appName, device, reason, onUnlocked }) {
       const key = await unwrapVaultKey(encKey, r.vault.wrappedVaultKey);
       await saveProfile({ username, secretKey: profile?.secretKey ? sk : undefined });
       setPw('');
-      onUnlocked({ accessToken: r.accessToken, revealUntil: r.revealUntil, key, wrappedVaultKey: r.vault.wrappedVaultKey, kdf: r.vault.kdf, usedRecovery: r.usedRecovery, recoveryCodesLeft: r.recoveryCodesLeft });
+      onUnlocked({ accessToken: r.accessToken, sid: r.sid, revealUntil: r.revealUntil, key, wrappedVaultKey: r.vault.wrappedVaultKey, kdf: r.vault.kdf, usedRecovery: r.usedRecovery, recoveryCodesLeft: r.recoveryCodesLeft });
     } catch (e2) {
       if (e2.code === 'device_not_approved') {
         await forgetDevice();

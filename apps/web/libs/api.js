@@ -2,6 +2,7 @@
 // refresh via the httpOnly cookie; on "step_up_required" it asks the UI for a TOTP code and retries.
 
 let accessToken = null;
+let sessionId = null; // selects this session's refresh cookie (vt_rt_<sid>)
 let handlers = { stepUp: null, unauthorized: null, revealChanged: null };
 
 export class ApiError extends Error {
@@ -15,6 +16,12 @@ export class ApiError extends Error {
 
 export function setAccessToken(t) {
   accessToken = t;
+}
+export function setSessionId(sid) {
+  sessionId = sid;
+}
+export function getSessionId() {
+  return sessionId;
 }
 export function hasAccessToken() {
   return !!accessToken;
@@ -43,14 +50,32 @@ async function raw(method, path, body) {
   return { res, data };
 }
 
+// The ONLY refresh path. Concurrent callers share one request, and a Web Lock serializes refreshes
+// across tabs, so a refresh token is never presented twice (which the server treats as theft).
 let refreshing = null;
-async function refresh() {
-  refreshing ??= raw('POST', '/api/auth/refresh', {}).finally(() => setTimeout(() => (refreshing = null), 0));
-  const { res, data } = await refreshing;
-  if (!res.ok) return false;
-  accessToken = data.accessToken;
-  handlers.revealChanged?.(data.revealUntil);
-  return true;
+async function doRefresh() {
+  const run = async () => {
+    const { res, data } = await raw('POST', '/api/auth/refresh', { sid: sessionId });
+    if (!res.ok) return false;
+    accessToken = data.accessToken;
+    handlers.revealChanged?.(data.revealUntil);
+    handlers.tokenChanged?.(data.accessToken);
+    return true;
+  };
+  return navigator.locks?.request ? navigator.locks.request(`vaulturi-refresh-${sessionId}`, run) : run();
+}
+export function refreshSession() {
+  if (!sessionId) return Promise.resolve(false);
+  refreshing ??= doRefresh().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+/** Revoke the server session even if the access token already expired (uses the refresh cookie). */
+export async function logoutSession() {
+  if (!sessionId && !accessToken) return;
+  await raw('POST', '/api/auth/logout', { sid: sessionId || undefined }).catch(() => {});
 }
 
 export async function api(method, path, body, { auth = true, retry = true } = {}) {
@@ -58,7 +83,7 @@ export async function api(method, path, body, { auth = true, retry = true } = {}
   if (res.ok) return data;
 
   if (res.status === 401 && auth && retry && accessToken && ['invalid_token', 'no_token'].includes(data?.error)) {
-    if (await refresh()) return api(method, path, body, { auth, retry: false });
+    if (await refreshSession()) return api(method, path, body, { auth, retry: false });
   }
   if (res.status === 401 && auth && accessToken && ['invalid_token', 'session_revoked', 'device_not_approved'].includes(data?.error)) {
     handlers.unauthorized?.(data?.error);

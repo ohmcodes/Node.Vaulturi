@@ -1,6 +1,8 @@
 // Key derivation: master password + Secret Key  ->  encKey (wraps vault key) + authKey (proves identity).
 //
-//   pwKey   = Argon2id(NFKC(password), salt, m=64MiB t=3 p=1)              (slow, memory-hard)
+//   pwKey   = Argon2id(NFKC(password), ascii(saltB64u), m=64MiB t=3 p=1)    (slow, memory-hard)
+//             The salt is 16 random bytes, passed to Argon2 as its 22-char base64url text so that
+//             string-only native Argon2 libraries (React Native) produce identical output.
 //   master  = HKDF-SHA256(ikm = pwKey, salt = SecretKey, info = "vaulturi/master/v1")
 //   encKey  = HKDF(master, info = "vaulturi/enc/v1")   -> AES-256-GCM key, never leaves the client
 //   authKey = HKDF(master, info = "vaulturi/auth/v1")  -> sent to the server, which stores Argon2id(authKey)
@@ -10,6 +12,8 @@
 
 import { argon2id } from 'hash-wasm';
 import { utf8, fromB64u, randomBytes, b64u, base32, fromBase32, wipe } from './encoding.js';
+
+const SALT_RE = /^[A-Za-z0-9_-]{22,64}$/;
 
 const subtle = () => globalThis.crypto.subtle;
 
@@ -65,10 +69,11 @@ async function hkdfBytes(ikmKey, salt, info, len = 32) {
 export async function deriveMasterKeys({ password, secretKey, salt, params = KDF_DEFAULTS }) {
   validateKdfParams(params);
   const skBytes = typeof secretKey === 'string' ? parseSecretKey(secretKey) : secretKey;
+  if (!SALT_RE.test(String(salt)) || fromB64u(salt).length < 16) throw new Error('bad salt');
   const pw = utf8(String(password).normalize('NFKC'));
   const pwKey = await argon2Impl({
     password: pw,
-    salt: fromB64u(salt),
+    salt: utf8(salt),
     memoryKiB: params.memoryKiB,
     iterations: params.iterations,
     parallelism: params.parallelism,

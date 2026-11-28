@@ -55,6 +55,18 @@ test('derivation is deterministic and depends on password AND secret key', async
   assert.equal(e.authKey, f.authKey);
 });
 
+// Known-answer vector. If this changes, every existing vault becomes unreadable: any client
+// (web, desktop, mobile native Argon2) MUST reproduce exactly this value.
+test('KDF known-answer vector (protocol lock)', async () => {
+  const r = await deriveMasterKeys({
+    password: 'correct horse battery staple',
+    secretKey: 'VK1-000000-000000-000000-000000-00',
+    salt: 'AAAAAAAAAAAAAAAAAAAAAA',
+    params: P,
+  });
+  assert.equal(r.authKey, 'SzsHhsaYEdtAQIfI6yvGQmlkfD9Mo2lxt1X9odKfsBs');
+});
+
 test('vault key wrap / unwrap / rewrap and item encryption', async () => {
   const salt = newSalt();
   const sk = generateSecretKey();

@@ -65,12 +65,18 @@ export function approveDevice(ctx, id, auth, ip) {
 
 /** Recovery path when no trusted device is at hand: deployment token + current TOTP code. */
 export function approveWithToken(ctx, id, { deploymentToken, otp }, ip) {
+  const d = get(ctx, id);
+  if (d.status !== 'pending') throw badRequest('not_pending', 'Only pending devices can be approved.');
+  // A wrong deployment token is NOT counted against the owner lockout; otherwise anyone on the
+  // internet could keep the owner locked out. The per-IP rate limiter handles token guessing.
+  if (!checkDeploymentToken(ctx, deploymentToken)) {
+    audit(ctx, 'device_approve_token_failed', { ip, detail: { device: id, stage: 'token' } });
+    throw unauthorized('invalid_credentials');
+  }
   assertNotLocked(ctx);
-  const tokenOk = checkDeploymentToken(ctx, deploymentToken);
-  const otpOk = tokenOk && checkOwnerTotp(ctx, otp);
-  if (!tokenOk || !otpOk) {
+  if (!checkOwnerTotp(ctx, otp)) {
     recordFailure(ctx);
-    audit(ctx, 'device_approve_token_failed', { ip, detail: { device: id } });
+    audit(ctx, 'device_approve_token_failed', { ip, detail: { device: id, stage: 'otp' } });
     throw unauthorized('invalid_credentials');
   }
   resetFailures(ctx);

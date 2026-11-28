@@ -95,6 +95,8 @@ export function importItems(ctx, { items }, auth, ip) {
   const now = Date.now();
   let created = 0;
   let skipped = 0;
+  const existing = ctx.db.prepare('SELECT COUNT(*) AS n FROM items').get().n;
+  if (existing + items.length > LIMITS.maxItems) throw new HttpError(507, 'vault_full', `Import would exceed ${LIMITS.maxItems} items.`);
   tx(ctx.db, () => {
     const exists = ctx.db.prepare('SELECT 1 FROM items WHERE id = ?');
     const ins = ctx.db.prepare('INSERT INTO items (id, meta_ct, secret_ct, revision, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)');

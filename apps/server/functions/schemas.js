@@ -74,7 +74,8 @@ export const login = z
   })
   .refine((v) => !!v.otp !== !!v.recoveryCode, 'provide either otp or recoveryCode');
 
-export const refresh = z.object({ refreshToken: b64u(20, 128).optional() });
+export const refresh = z.object({ refreshToken: b64u(20, 128).optional(), sid: uuid.optional() });
+export const logout = refresh;
 export const stepUp = z.object({ otp });
 
 export const deviceStatus = z.object({ deviceId: uuid });

@@ -7,6 +7,7 @@
 import { WebSocketServer } from 'ws';
 import { LIMITS } from '@vaulturi/shared';
 import { audit } from '../functions/audit.js';
+import { rawClientIp, ipAllowed } from './middleware.js';
 
 const ENVELOPE = /^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22,}$/;
 const CLIP_ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -22,6 +23,15 @@ export function attachWebSocket(server, ctx) {
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname !== '/ws') return socket.destroy();
+    // Same gates as the HTTP API: IP allowlist and HTTPS.
+    const ip = rawClientIp(req, cfg.trustProxy);
+    const xfp = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const secure = req.socket.encrypted || (cfg.trustProxy > 0 && xfp === 'https');
+    if (!ipAllowed(cfg, ip) || (cfg.requireHttps && !secure)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      return socket.destroy();
+    }
+    req.clientIp = ip;
     // Browsers always send Origin; native apps may not. Reject foreign browser origins.
     const origin = req.headers.origin;
     if (origin && origin !== allowedOrigin && !(cfg.production === false && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))) {
@@ -77,9 +87,10 @@ export function attachWebSocket(server, ctx) {
         if (!sessionAlive(client.sid)) return ws.close(4003, 'session revoked');
         lastClip = { id: msg.id, ct: msg.ct, from: client.deviceId, fromName: client.deviceName, expiresAt: Date.now() + LIMITS.clipTtlMs };
         broadcast({ type: 'clip', ...lastClip }, client.deviceId);
-        audit(ctx, 'clip_relayed', { deviceId: client.deviceId, ip: req.socket.remoteAddress });
+        audit(ctx, 'clip_relayed', { deviceId: client.deviceId, ip: req.clientIp });
         send(ws, { type: 'clip_sent', id: msg.id, delivered: [...clients].filter((c) => c.deviceId !== client.deviceId).length });
       } else if (msg.type === 'clip_clear') {
+        if (!sessionAlive(client.sid)) return ws.close(4003, 'session revoked');
         lastClip = null;
         broadcast({ type: 'clip_clear' });
       }

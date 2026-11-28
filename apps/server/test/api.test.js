@@ -238,7 +238,8 @@ test('web clients receive the refresh token as an httpOnly cookie, not in the bo
   assert.equal(res.status, 200);
   assert.equal(res.body.refreshToken, undefined);
   const cookie = res.headers['set-cookie'].join(';');
-  assert.match(cookie, /vt_rt=/);
+  assert.match(cookie, /vt_rt_[0-9a-f-]{36}=/);
+  assert.match(res.body.sid, /^[0-9a-f-]{36}$/);
   assert.match(cookie, /HttpOnly/i);
   assert.match(cookie, /SameSite=Strict/i);
   assert.match(cookie, /Path=\/api\/auth/);

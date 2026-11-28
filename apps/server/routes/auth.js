@@ -3,9 +3,9 @@ import { validate, clientIp, limiter, requireAuth } from '../libs/middleware.js'
 import { unauthorized } from '../libs/errors.js';
 import * as S from '../functions/schemas.js';
 import { prelogin, issueChallenge, login, stepUp } from '../functions/auth.js';
-import { rotateRefresh, revokeSession, endStepUp } from '../functions/sessions.js';
+import { rotateRefresh, revokeSession, endStepUp, sessionIdForRefresh } from '../functions/sessions.js';
 import { audit } from '../functions/audit.js';
-import { sendSession, REFRESH_COOKIE, cookieOptions } from './sessionResponse.js';
+import { sendSession, refreshCookieName, cookieOptions } from './sessionResponse.js';
 
 export default function authRoutes(ctx) {
   const r = Router();
@@ -26,23 +26,44 @@ export default function authRoutes(ctx) {
     });
   });
 
+  const clearCookie = (res, sid) => sid && res.clearCookie(refreshCookieName(sid), { ...cookieOptions(ctx), maxAge: undefined });
+
   r.post('/refresh', refreshLimit, validate(S.refresh), async (req, res) => {
     const fromBody = req.body.refreshToken;
-    const token = fromBody || req.cookies?.[REFRESH_COOKIE];
+    const sid = req.body.sid;
+    const token = fromBody || (sid && req.cookies?.[refreshCookieName(sid)]);
     if (!token) throw unauthorized('no_refresh_token');
     try {
       const s = await rotateRefresh(ctx, token, clientIp(req));
       sendSession(ctx, res, fromBody ? 'app' : 'web', s, { deviceId: s.deviceId });
     } catch (e) {
-      if (!fromBody) res.clearCookie(REFRESH_COOKIE, { ...cookieOptions(ctx), maxAge: undefined });
+      if (!fromBody) clearCookie(res, sid);
       throw e;
     }
   });
 
-  r.post('/logout', auth, (req, res) => {
-    revokeSession(ctx, req.auth.sid);
-    audit(ctx, 'logout', { deviceId: req.auth.deviceId, ip: clientIp(req) });
-    res.clearCookie(REFRESH_COOKIE, { ...cookieOptions(ctx), maxAge: undefined });
+  // Logout also works with an expired access token: the refresh token (cookie or body) identifies
+  // the session, so "Lock" always really ends the server session.
+  r.post('/logout', refreshLimit, validate(S.logout), async (req, res) => {
+    let sid = null;
+    let deviceId = null;
+    const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
+    if (m) {
+      try {
+        const c = await ctx.tokens.verifyAccess(m[1]);
+        sid = c.sid;
+        deviceId = c.did;
+      } catch {
+        /* expired: fall back to the refresh token */
+      }
+    }
+    const rt = req.body.refreshToken || (req.body.sid && req.cookies?.[refreshCookieName(req.body.sid)]);
+    if (!sid && rt) sid = sessionIdForRefresh(ctx, rt);
+    if (sid) {
+      revokeSession(ctx, sid);
+      audit(ctx, 'logout', { deviceId, ip: clientIp(req) });
+    }
+    clearCookie(res, req.body.sid || sid);
     res.json({ ok: true });
   });
 

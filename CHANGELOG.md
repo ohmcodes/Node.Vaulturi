@@ -1,0 +1,70 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-11-27
+
+First release of Vaulturi: a self-hosted, single-owner, zero-knowledge credential vault with web and Windows desktop clients, and a mobile client that is code complete but not yet tested on a device.
+
+### Added
+
+- Server: Express 5 API with built-in `node:sqlite` storage, WebSocket hub at `/ws`, and a hash-chained append-only audit log.
+- Server: first-run setup gated by `DEPLOYMENT_TOKEN`, disabled permanently after the owner is created. Setup creates the owner, approves the first device and issues 10 recovery codes.
+- Authentication: prelogin, device challenge and login. Login requires the master password, the Secret Key, a 2FA code or recovery code, and a signature from an approved device.
+- Sessions: 10-minute EdDSA access tokens, rotating refresh tokens with reuse detection, and logout that revokes the session.
+- Device whitelist: each device has an ECDSA P-256 key. New devices are pending until approved from a trusted device (fingerprint comparison, 2FA step-up) or with the deployment token and a 2FA code.
+- Items: encrypted meta and secret parts, create, update with revision checks, trash, restore, and purge.
+- 2FA reveal window (default 5 minutes): secrets are returned only after a TOTP step-up, and each reveal is audited.
+- Categories: Logins, Social Media, Servers, API Keys and Secrets, Tokens and JWT, Databases, Wi-Fi, Secure Notes, and custom categories built on them.
+- Tags, favorites, client-side search (Ctrl+K), password and passphrase generator with strength meter, and live TOTP codes for stored 2FA secrets.
+- Clip Relay: end-to-end encrypted "send to my devices" over WebSocket, held in server memory for 60 seconds.
+- Clipboard auto-clear (default 30 seconds). The desktop app clears it from the main process.
+- Auto-lock after idle time (default 5 minutes). Locking signs out.
+- Encrypted backup export and restore.
+- Import from Bitwarden JSON, Bitwarden CSV, and generic CSV. Plaintext imports are encrypted in the browser before upload.
+- Master password change with re-wrapping of the vault key, which signs out other sessions.
+- 2FA re-enrollment to a new authenticator, and recovery code regeneration.
+- Device management: rename, approve, revoke, and forget this device.
+- Activity log view with on-demand chain verification.
+- Web client (React and Vite) served by the API.
+- Windows desktop app: hardened Electron shell with sandbox, context isolation, navigation locked to the vault origin, content protection, locking on Windows lock, sleep and long minimize, and an NSIS installer build.
+- Mobile app (Expo, React Native): server setup, enrollment, sign-in, item list and reveal, copy, clip send and receive, background lock. Code complete, not yet built or tested on a device.
+- Deployment: root `Dockerfile` (multi-stage, non-root, healthcheck), `docker-compose.yaml` with Caddy for automatic HTTPS, read-only container with dropped capabilities, `deploy/Caddyfile`.
+- Scripts: `deploy/scripts/gen-secrets.js` (`npm run gen:secrets`) and `deploy/scripts/backup.js` (`npm run backup`).
+- Test suite: 37 tests (`npm test`) across `packages/crypto`, `packages/shared`, and the server API and WebSocket, including regression tests for the review findings below.
+- CI workflow (`.github/workflows/ci.yml`): tests and web build on push and pull request.
+
+### Security
+
+- Zero-knowledge design: items are encrypted in the client with AES-256-GCM. The server stores only ciphertext and an Argon2id hash of the auth key.
+- Key derivation: Argon2id (64 MiB, 3 iterations) on the master password, combined with a 128-bit Secret Key via HKDF. The server never receives either value.
+- Vault key is random and wrapped under the derived encryption key. AAD binds each ciphertext to its item and part.
+- Login proof: possession of an approved device key (ECDSA signature over a fresh single-use nonce), plus the auth key and a TOTP or recovery code.
+- TOTP secret encrypted at rest with a server key (`SERVER_ENC_KEY`). TOTP codes are single use (replay protection).
+- Refresh token reuse detection revokes the session.
+- Account lockout with exponential backoff after repeated failed checks (up to 60 minutes).
+- helmet with a strict Content Security Policy, HSTS when HTTPS is required, and `Permissions-Policy` that denies camera, microphone, geolocation, payment and USB.
+- Rate limits on setup, login, step-up, refresh, device enrollment and token approval.
+- CSRF defense: state-changing API calls require the `x-vaulturi-client` header. CORS is not enabled.
+- Optional IP allowlist (`ALLOWED_IPS`) and HTTPS enforcement (`REQUIRE_HTTPS`).
+- `Cache-Control: no-store` on all API responses.
+- Input validation on every route with zod schemas.
+- Logs record method, path, status, duration and IP. Request bodies, query strings and headers are not logged.
+- Clip Relay: relayed clips are never written to disk and expire after 60 seconds.
+- Audit log is append-only (database triggers) and hash-chained, so tampering is detectable.
+- Desktop: sandboxed renderer, no Node integration in the page, all permission requests denied except clipboard write, downloads limited to files the vault page generates (with a Save dialog), webview disabled.
+- Container: read-only root filesystem, non-root user, `cap_drop: ALL`, `no-new-privileges`.
+
+### Fixed (pre-release security review)
+
+- A wrong deployment token on `approve-with-token` no longer counts toward the owner lockout. Before, anyone on the internet could keep the owner locked out. Unknown or non-pending devices now return 404/400 before the 2FA code is checked.
+- Logout works with an expired access token (identified by the refresh token), so "Lock" always revokes the server session.
+- Refresh tokens: per-session cookie names (`vt_rt_<sid>`), a single de-duplicated refresh path in the web client, and a cross-tab Web Lock. Concurrent refreshes or several tabs no longer trigger false theft detection.
+- `/api/health` is registered before the HTTPS and IP gates, so the Docker healthcheck works with `REQUIRE_HTTPS=true`.
+- The WebSocket upgrade now applies the IP allowlist and HTTPS requirement, logs the real client IP behind the proxy, and checks the session on `clip_clear`.
+- Desktop: files generated by the vault page (Emergency Kit, recovery codes, encrypted backup) can be saved through a Save dialog. All other downloads stay blocked.
+- 2FA re-enrollment confirm no longer needs a second step-up, which avoided a dead end after a recovery-code login.
+- `.env.example` defaults to `TRUST_PROXY=0`, so a directly exposed server can't be fooled by a spoofed `X-Forwarded-For`. docker-compose sets `1` for Caddy.
+- Vault import respects the total item cap. Master password change honours the lockout.

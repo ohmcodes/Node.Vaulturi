@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { encryptJSON, decryptJSON, aad, randomBytes, b64u } from '@vaulturi/crypto';
 import { splitFields, CLIENT_DEFAULTS } from '@vaulturi/shared';
-import { GET, POST, PUT, DEL, setAccessToken, setApiHandlers, hasAccessToken } from './api.js';
+import { GET, POST, PUT, DEL, setAccessToken, setSessionId, setApiHandlers, refreshSession, logoutSession } from './api.js';
 import { connectSocket } from './socket.js';
 import { copyText } from './clipboard.js';
 
@@ -152,10 +152,13 @@ export function VaultProvider({ children, onLocked }) {
 
   // ---------- lock / unlock ----------
   const lock = useCallback(async (reason = 'manual') => {
-    if (hasAccessToken()) await POST('/api/auth/logout', {}, { retry: false }).catch(() => {});
+    if (!vaultKey.current) return; // already locked (e.g. our own logout echoed back over the socket)
+    vaultKey.current = null;
+    // Close the socket first so the server's "session revoked" echo doesn't trigger a second lock.
     socket.current?.close();
     socket.current = null;
-    vaultKey.current = null;
+    await logoutSession();
+    setSessionId(null);
     keyMaterial.current = null;
     tokenRef.current = null;
     setAccessToken(null);
@@ -170,7 +173,8 @@ export function VaultProvider({ children, onLocked }) {
     onLocked?.(reason);
   }, [onLocked, stepUpReq]);
 
-  const unlock = useCallback(async ({ accessToken, revealUntil: ru, key, wrappedVaultKey, kdf }) => {
+  const unlock = useCallback(async ({ accessToken, sid, revealUntil: ru, key, wrappedVaultKey, kdf }) => {
+    setSessionId(sid);
     vaultKey.current = key;
     keyMaterial.current = { wrappedVaultKey, kdf };
     tokenRef.current = accessToken;
@@ -202,20 +206,21 @@ export function VaultProvider({ children, onLocked }) {
   }, [refreshItems, loadSettings, lock, toast]);
 
   useEffect(() => {
-    setApiHandlers({ stepUp: requestStepUp, unauthorized: () => lock('expired'), revealChanged: setRevealUntil });
+    setApiHandlers({
+      stepUp: requestStepUp,
+      unauthorized: () => lock('expired'),
+      revealChanged: setRevealUntil,
+      tokenChanged: (t) => {
+        tokenRef.current = t;
+      },
+    });
   }, [requestStepUp, lock]);
 
   // Keep the access token fresh for the socket after silent refreshes.
   useEffect(() => {
     if (!unlocked) return undefined;
     const t = setInterval(async () => {
-      try {
-        const r = await POST('/api/auth/refresh', {}, { auth: false });
-        tokenRef.current = r.accessToken;
-        setAccessToken(r.accessToken);
-      } catch {
-        lock('expired');
-      }
+      if (!(await refreshSession().catch(() => false))) lock('expired');
     }, 8 * 60_000);
     return () => clearInterval(t);
   }, [unlocked, lock]);

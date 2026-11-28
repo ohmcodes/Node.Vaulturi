@@ -1,0 +1,29 @@
+# Caddy terminates TLS (automatic Let's Encrypt certificates) and proxies to Vaulturi.
+{
+	# email you@example.com   # optional: ACME account email for certificate notices
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+{$VAULT_DOMAIN} {
+	encode zstd gzip
+
+	# Optional extra gate: only allow your own IPs at the edge too.
+	# @blocked not remote_ip 203.0.113.7 198.51.100.0/24
+	# respond @blocked 403
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+	}
+
+	reverse_proxy vaulturi:8787 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

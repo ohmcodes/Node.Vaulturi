@@ -1,0 +1,31 @@
+{
+  "name": "@vaulturi/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start --dev-client",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "prebuild": "expo prebuild",
+    "doctor": "npx expo-doctor"
+  },
+  "dependencies": {
+    "@vaulturi/crypto": "file:../../packages/crypto",
+    "@vaulturi/shared": "file:../../packages/shared",
+    "expo": "^54.0.0",
+    "expo-clipboard": "*",
+    "expo-dev-client": "*",
+    "expo-screen-capture": "*",
+    "expo-secure-store": "*",
+    "expo-status-bar": "*",
+    "react": "*",
+    "react-native": "*",
+    "react-native-argon2": "^2.0.1",
+    "react-native-quick-crypto": "^1.0.0",
+    "react-native-nitro-modules": "*"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.0"
+  }
+}

@@ -1,0 +1,185 @@
+# Security model
+
+Vaulturi is a single-owner, self-hosted, **zero-knowledge** vault. The server stores and relays
+ciphertext. It cannot read your items, your master password or your Secret Key. This document
+describes what is protected, how, and what is *not* protected.
+
+Design references: Bitwarden Security Whitepaper (client-side encryption, protected symmetric key),
+1Password Security Design (Secret Key / two-secret key derivation), OWASP ASVS 4.0 (L2/L3),
+OWASP Password Storage and Session Management cheat sheets, RFC 6238 (TOTP), RFC 5869 (HKDF).
+
+---
+
+## 1. Secrets and where they live
+
+| Secret | Where it lives | Leaves the device? |
+|---|---|---|
+| Master password | Your head (and paper Emergency Kit if you choose) | Never |
+| Secret Key (`VK1-…`, 128-bit) | Emergency Kit; optionally remembered on each trusted device (IndexedDB / OS keystore) | Never |
+| `encKey` (AES-256) | Memory only, derived at unlock | Never |
+| Vault key (AES-256, random) | Memory only (non-extractable `CryptoKey` on web) | Only wrapped by `encKey` |
+| `authKey` (256-bit) | Derived at unlock, sent at login | Yes, server stores `Argon2id(authKey)` |
+| Device private key (ECDSA P-256) | Web: non-extractable `CryptoKey` in IndexedDB. Mobile: SecureStore (Keystore/Keychain) | Never |
+| TOTP seed | Your authenticator app; server copy encrypted with `SERVER_ENC_KEY` | — |
+| `DEPLOYMENT_TOKEN`, `SERVER_ENC_KEY`, JWT keys | Server `.env` | Never to clients |
+
+## 2. Key derivation
+
+```
+pwKey   = Argon2id(NFKC(password), salt_text, m=64 MiB, t=3, p=1, 32 bytes)
+master  = HKDF-SHA256(ikm=pwKey, salt=SecretKey(16 bytes), info="vaulturi/master/v1")
+encKey  = HKDF(master, info="vaulturi/enc/v1")    -> AES-256-GCM, wraps the vault key
+authKey = HKDF(master, info="vaulturi/auth/v1")   -> login proof
+```
+
+* **Two secrets.** An attacker holding a full copy of the server database still needs the
+  128-bit Secret Key before they can even start guessing your password. Offline cracking is
+  infeasible without the Emergency Kit.
+* **Server-side hash.** The server stores `Argon2id(authKey)` (m=19 MiB, t=2), so a database
+  dump does not even yield `authKey`.
+* KDF parameters are stored per account and validated with an OWASP floor
+  (`m ≥ 19 MiB, t ≥ 2`). A malicious server cannot downgrade them below the floor, because
+  clients refuse weaker parameters.
+* A known-answer test (`packages/crypto/test`) locks the derivation. Every client (browser,
+  Electron, React Native with native Argon2) must reproduce it.
+
+## 3. Data encryption
+
+* A random 256-bit **vault key** is created at setup and wrapped with `encKey` (AES-256-GCM, AAD
+  `vaulturi/vault-key/v1`). Changing the master password re-wraps only this key, without
+  re-encrypting items.
+* Each item has two independent ciphertexts, each with a fresh 96-bit IV:
+  * `meta` (AAD `vaulturi/item/<id>/meta`): title, username, host, URL, tags. It is decrypted after
+    unlock so the client can search.
+  * `secret` (AAD `vaulturi/item/<id>/secret`): passwords, keys, tokens, notes.
+* AAD binds every blob to its item ID and part. Swapping blobs between items, or meta and secret,
+  fails authentication.
+* Encrypted settings (custom categories, preferences) and Clip Relay messages use the same
+  envelope with their own AAD.
+
+## 4. Authentication: three factors
+
+A sign-in needs all three:
+
+1. **Knowledge:** master password + Secret Key give `authKey`.
+2. **Possession, authenticator:** a TOTP code (RFC 6238, ±1 step). A code at or below the last
+   accepted time step is rejected, so codes cannot be replayed. Ten single-use recovery codes can
+   replace TOTP. They are stored as HMACs.
+3. **Possession, device:** the device signs a single-use, 2-minute server nonce with its
+   whitelisted ECDSA key.
+
+Failures are counted. After 5 failures the account locks for 1, 2, 4… minutes (max 1 h). Failed
+step-ups and token-based device approvals count too. Per-IP rate limits also apply.
+
+### First-run setup gate
+`/api/setup/*` requires the `DEPLOYMENT_TOKEN` (compared in constant time) and works **once**.
+After the owner exists, it returns `409` forever. A freshly deployed server cannot be claimed by
+whoever reaches it first.
+
+### Device whitelist
+* New devices enroll as **pending** and cannot get a login challenge.
+* Approval happens either from an already-trusted device inside a step-up window (compare the
+  12-hex fingerprint shown on both screens), or with `DEPLOYMENT_TOKEN` + current TOTP.
+* Revoking a device ends its sessions immediately. Open WebSockets receive `lock` and are closed.
+
+## 5. Sessions
+
+* Access token: EdDSA JWT, 10 minutes, bound to a session ID and device ID. Each request also
+  re-checks the session row, so revocation takes effect at once.
+* Refresh token: 256-bit random, stored server-side as an HMAC, rotated on every use. Presenting
+  an already-used refresh token is treated as theft and **kills the session**.
+* Web: the refresh token lives in an `HttpOnly; SameSite=Strict; Secure` cookie scoped to
+  `/api/auth`. The access token is kept in memory only, never in localStorage.
+* Apps: the refresh token lives in OS secure storage.
+* **Lock = sign out.** Unlocking again needs the master password + TOTP. Auto-lock triggers after
+  inactivity (default 5 min), when the OS locks or sleeps (desktop), or after 30 s in the
+  background (mobile).
+
+## 6. Reveal window (step-up)
+
+The server releases an item's `secret` ciphertext only while the session has a valid **step-up**:
+a TOTP code entered in the last *N* minutes (`REVEAL_WINDOW_MINUTES`, default 5). Login grants one
+window. The same requirement covers approving or revoking devices, export/import, purging items,
+password change, 2FA reset and recovery-code regeneration.
+
+Every reveal is written to the audit log. The user can end the window early ("Hide").
+
+> Note: once revealed, a secret is in client memory. Step-up limits *bulk* exfiltration through
+> a stolen session, which needs a fresh TOTP. It is not DRM against the legitimate, unlocked user.
+
+## 7. Transport and web hardening
+
+* HTTPS only in production. Caddy terminates TLS. `REQUIRE_HTTPS=true` returns `426` to plain
+  HTTP, and HSTS is 2 years.
+* CSP: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none';
+  frame-ancestors 'none'; base-uri 'none'`. No inline scripts and no third-party origins.
+  `wasm-unsafe-eval` exists only for Argon2 WebAssembly.
+* CSRF: every state-changing `/api` call needs the custom `x-vaulturi-client` header, which
+  forces a CORS preflight, and CORS is never enabled. Cookies are SameSite=Strict.
+* `Cache-Control: no-store` on all API responses, `Referrer-Policy: no-referrer`, and a
+  restrictive `Permissions-Policy`.
+* The WebSocket checks `Origin` against `PUBLIC_ORIGIN`. Auth is the first message, so tokens
+  never go in URLs. Messages are size-limited, and clip payloads must be encrypted envelopes.
+* Optional IP allowlist (`ALLOWED_IPS`, CIDR supported). It can also be enforced at Caddy.
+* Inputs are validated with zod. Bodies are capped at 1 MB (50 MB for import).
+* Logs (pino) record method, path, status, latency and IP. They never record bodies, query
+  strings or credentials.
+
+## 8. Audit log
+
+An append-only table, enforced by SQLite triggers that abort `UPDATE`/`DELETE`, and
+**hash-chained**: `hash = SHA-256(prev_hash | ts | event | device | ip | detail)`. The UI shows
+whether the chain verifies. It records sign-ins, failures, step-ups, reveals, copies, clip sends,
+device changes, exports, imports and account changes.
+
+## 9. Desktop and mobile specifics
+
+**Electron:** `sandbox`, `contextIsolation`, no `nodeIntegration`, a preload that exposes 3
+functions, IPC sender-origin checks, navigation locked to the vault origin, all permissions
+denied, downloads limited to vault-generated files (Save dialog), invalid TLS rejected, DevTools disabled in packaged builds, and
+`setContentProtection(true)` so screen capture shows a black window. The clipboard is cleared by
+the main process and again on quit.
+
+**Mobile:** the OS keystore via `expo-secure-store` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`),
+`allowBackup: false`, screenshot blocking (`FLAG_SECURE`), and a lock after 30 s in the
+background.
+
+## 10. Threat model
+
+| Threat | Mitigation |
+|---|---|
+| Server database stolen | Only ciphertext + Argon2id(authKey). Brute force needs the Secret Key. |
+| Server fully compromised (attacker modifies code) | **Not fully mitigated.** A malicious server can serve malicious web JS that steals your password on the next unlock. This is inherent to all web-delivered E2EE apps. Reduce the risk by keeping the server patched and private (IP allowlist / VPN). The desktop app still loads JS from your server, so the same applies. |
+| Phished master password | Also needs the Secret Key, TOTP and a whitelisted device key. |
+| Stolen laptop, vault locked | Device key alone is useless without password + Secret Key + TOTP. |
+| Stolen laptop, vault unlocked | Auto-lock, OS-lock lock, and reveal still needs TOTP after the window. |
+| Stolen session / XSS token theft | Access token in memory, 10-min lifetime, refresh token httpOnly, strict CSP. |
+| Refresh token theft | Rotation + reuse detection kills the session. |
+| TOTP brute force | Lockout with exponential backoff, rate limiting, replay protection. |
+| First-come setup hijack | `DEPLOYMENT_TOKEN` gate, one-time only. |
+| Rogue device enrollment | Pending by default, approval needs step-up + fingerprint comparison. |
+| Clipboard snooping | Auto-clear (30 s default). Clip Relay is E2E encrypted with a 60 s TTL and never stored on disk. |
+| Shoulder surfing / screenshots | Masked by default. Content protection on desktop, `FLAG_SECURE` on Android. |
+
+### Known limitations (honest list)
+* JavaScript cannot securely wipe memory. Keys and decrypted values may linger in the heap until
+  garbage collected.
+* Usernames and device names are stored in plaintext (needed for login and device management).
+  Item counts and timestamps are visible to the server.
+* The Docker image and the mobile app have **not** been build-tested yet (see the PR notes).
+* No passkey/WebAuthn yet. No offline mode yet.
+* Losing the master password **or** the Secret Key means losing the vault. That is by design.
+
+## 11. Operational checklist
+
+- [ ] Run `npm run gen:secrets -- --write` on the server and keep `.env` at mode 600, out of git.
+- [ ] Set `PUBLIC_ORIGIN` to your `https://` domain and `VAULT_DOMAIN` for Caddy.
+- [ ] Complete setup immediately after the first deploy.
+- [ ] Print the Emergency Kit and recovery codes, and store them offline.
+- [ ] Restrict access with `ALLOWED_IPS`, a Caddy `remote_ip` matcher, or a VPN such as Tailscale/WireGuard.
+- [ ] Schedule `npm run backup` and keep backups encrypted and off-site. Back up `.env` separately,
+      because without `SERVER_ENC_KEY` the TOTP seed is lost; recover with a recovery code.
+- [ ] Review the Activity log for unexpected reveals or devices.
+
+## Reporting vulnerabilities
+This is a personal project. Open a private GitHub security advisory on the repository.

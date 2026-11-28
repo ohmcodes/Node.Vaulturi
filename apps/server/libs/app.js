@@ -67,19 +67,21 @@ export function createApp(ctx) {
     next();
   });
 
+  // Liveness probe for Docker: registered before the IP allowlist / HTTPS gate; reveals nothing.
+  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
   app.use(ipAllowlist(cfg));
   app.use(requireHttps(cfg));
 
   // Minimal access log: method, path, status, ms. Never bodies, query strings or headers.
   app.use((req, res, next) => {
     const t = process.hrtime.bigint();
+    const p = req.originalUrl.split('?')[0]; // capture before routers rewrite req.url
     res.on('finish', () => {
-      log.info({ m: req.method, p: req.path, s: res.statusCode, ms: Number(process.hrtime.bigint() - t) / 1e6, ip: clientIp(req) }, 'http');
+      log.info({ m: req.method, p, s: res.statusCode, ms: Number(process.hrtime.bigint() - t) / 1e6, ip: clientIp(req) }, 'http');
     });
     next();
   });
-
-  app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
   // API responses are never cached; secrets must not linger in disk caches.
   app.use('/api', (_req, res, next) => {

@@ -3,16 +3,18 @@ import { randomToken, hashAuthKey, verifyAuthKey } from '../libs/serverCrypto.js
 import { newTotpSecret, otpauthUri, verifyTotp } from '../libs/totp.js';
 import { tx } from '../libs/db.js';
 import { unauthorized, forbidden, badRequest } from '../libs/errors.js';
-import { getOwner, generateRecoveryCodes, remainingRecoveryCodes, recordFailure } from './owner.js';
+import { getOwner, generateRecoveryCodes, remainingRecoveryCodes, recordFailure, assertNotLocked, resetFailures } from './owner.js';
 import { revokeAllSessions } from './sessions.js';
 import { audit } from './audit.js';
 
 export async function changePassword(ctx, body, auth, ip) {
+  assertNotLocked(ctx);
   const o = getOwner(ctx);
   if (!(await verifyAuthKey(body.currentAuthKey, o.auth_hash))) {
     recordFailure(ctx);
     throw unauthorized('invalid_credentials', 'Current master password is wrong.');
   }
+  resetFailures(ctx);
   const newHash = await hashAuthKey(body.newAuthKey);
   tx(ctx.db, () => {
     ctx.db
