@@ -83,7 +83,7 @@ export async function setupOwner(srv, { password = 'correct horse battery staple
 }
 
 /** Full login (prelogin -> challenge -> sign -> login). */
-export async function loginAs(srv, owner, device, { otp, recoveryCode, password, client = 'app' } = {}) {
+export async function loginAs(srv, owner, device, { otp, recoveryCode, passkey, password, client = 'app' } = {}) {
   const pre = await post(srv.http, '/api/auth/prelogin', { username: 'owner' });
   const { authKey, encKey } = await deriveMasterKeys({ password: password ?? owner.password, secretKey: owner.secretKey, salt: pre.body.salt, params: pre.body.params });
   const ch = await post(srv.http, '/api/auth/challenge', { deviceId: device.id });
@@ -91,6 +91,7 @@ export async function loginAs(srv, owner, device, { otp, recoveryCode, password,
   const signature = await signLogin(device.kp.privateKey, ch.body.nonce, device.id);
   const body = { username: 'owner', authKey, deviceId: device.id, nonce: ch.body.nonce, signature, client };
   if (recoveryCode) body.recoveryCode = recoveryCode;
+  else if (passkey) body.passkey = passkey(ch.body.passkey); // (options) => assertion
   else body.otp = otp;
   const res = await post(srv.http, '/api/auth/login', body);
   res.encKey = encKey;

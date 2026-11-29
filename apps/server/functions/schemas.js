@@ -61,22 +61,59 @@ export const setupComplete = z.object({
 export const prelogin = z.object({ username });
 export const challenge = z.object({ deviceId: uuid });
 
+// WebAuthn responses (JSON form from @simplewebauthn/browser). Unknown keys are stripped.
+const b64uAny = (max) => z.string().max(max).regex(/^[A-Za-z0-9_-]*$/, 'must be base64url');
+export const passkeyAssertion = z.object({
+  id: b64u(16, 1366),
+  rawId: b64u(16, 1366),
+  type: z.literal('public-key'),
+  response: z.object({
+    clientDataJSON: b64u(16, 4096),
+    authenticatorData: b64u(48, 4096),
+    signature: b64u(16, 1024),
+    userHandle: b64uAny(128).optional(),
+  }),
+  clientExtensionResults: z.object({}).default({}),
+  authenticatorAttachment: z.enum(['platform', 'cross-platform']).optional(),
+});
+export const passkeyRegistration = z.object({
+  name: z.string().trim().min(1).max(64),
+  otp, // a fresh code: an open reveal window alone cannot add a lasting factor
+  response: z.object({
+    id: b64u(16, 1366),
+    rawId: b64u(16, 1366),
+    type: z.literal('public-key'),
+    response: z.object({
+      clientDataJSON: b64u(16, 4096),
+      attestationObject: b64u(64, 16384),
+      transports: z.array(z.string().max(32)).max(8).optional(),
+    }),
+    clientExtensionResults: z.object({}).default({}),
+    authenticatorAttachment: z.enum(['platform', 'cross-platform']).optional(),
+  }),
+});
+
+const oneOf = (keys) => (v) => keys.filter((k) => !!v[k]).length === 1;
+
 export const login = z
   .object({
     username,
     authKey: b64u(43, 43),
     otp: otp.optional(),
     recoveryCode: recoveryCode.optional(),
+    passkey: passkeyAssertion.optional(),
     deviceId: uuid,
     nonce: b64u(20, 128),
     signature: b64u(64, 200),
     client,
   })
-  .refine((v) => !!v.otp !== !!v.recoveryCode, 'provide either otp or recoveryCode');
+  .refine(oneOf(['otp', 'recoveryCode', 'passkey']), 'provide one of otp, recoveryCode or passkey');
 
 export const refresh = z.object({ refreshToken: b64u(20, 128).optional(), sid: uuid.optional() });
 export const logout = refresh;
-export const stepUp = z.object({ otp });
+export const stepUp = z
+  .object({ otp: otp.optional(), passkey: passkeyAssertion.optional() })
+  .refine(oneOf(['otp', 'passkey']), 'provide either otp or passkey');
 
 export const deviceStatus = z.object({ deviceId: uuid });
 export const deviceRename = z.object({ name: z.string().trim().min(1).max(64) });
@@ -103,3 +140,6 @@ export const clientEvent = z.object({
   itemId: uuid.optional(),
   field: z.string().max(64).optional(),
 });
+
+export const passkeyId = z.object({ id: b64u(16, 1366) });
+export const breachPrefixes = z.object({ prefixes: z.array(z.string().regex(/^[0-9A-Fa-f]{5}$/, 'must be 5 hex characters')).min(1).max(100) });

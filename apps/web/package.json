@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "14.0.0",
     "@vaulturi/crypto": "0.1.0",
     "@vaulturi/shared": "0.1.0",
     "qrcode": "^1.5.4",

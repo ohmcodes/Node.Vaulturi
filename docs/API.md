@@ -88,8 +88,11 @@ Limits apply per client IP. They are disabled with `RATE_LIMIT=false`.
 | Endpoint group | Limit |
 | --- | --- |
 | `/api/setup/begin`, `/api/setup/complete` | 10 requests per 15 minutes (shared) |
-| `/api/auth/prelogin`, `/challenge`, `/login`, `/step-up`, `/quick-unlock` | 30 requests per 15 minutes (shared) |
+| `/api/auth/prelogin`, `/challenge`, `/login`, `/step-up`, `/quick-unlock`, `/passkey/options` | 30 requests per 15 minutes (shared) |
 | `/api/auth/refresh` | 30 requests per minute |
+| `/api/passkeys/register/*` | 20 requests per 15 minutes |
+| `/api/auth/passkey/options` | 60 requests per 15 minutes |
+| `/api/vault/breach` | 300 requests per 15 minutes (100 prefixes each) |
 | `/api/devices/enroll` | 10 requests per hour |
 | `/api/devices/status` | 60 requests per minute |
 | `/api/devices/:id/approve-with-token` | 10 requests per 15 minutes |
@@ -193,9 +196,9 @@ Public. Rate limited (shared login group).
 
 Body: `{ "deviceId": "uuid" }`
 
-Response `200`: `{ "nonce": "base64url", "expiresInSec": 120 }`
+Response `200`: `{ "nonce": "base64url", "expiresInSec": 120, "passkey": { ...WebAuthn request options } }`
 
-The nonce is single use. Errors: `403 device_not_approved` (unknown or revoked), `403 device_pending` with body `{ "status": "pending" }`.
+`passkey` is present only when passkeys are registered for this address. Its challenge is single use, bound to this device and valid 2 minutes. The nonce is single use. Errors: `403 device_not_approved` (unknown or revoked), `403 device_pending` with body `{ "status": "pending" }`.
 
 ### `POST /api/auth/login`
 
@@ -231,6 +234,8 @@ Response `200`:
 
 `unlockShare` is the server half of quick unlock (see `POST /api/auth/quick-unlock`). `/api/setup/complete` returns it too for web clients. `revealUntil` is `0` when no reveal window is active. A login starts with a reveal window. Errors: `423 locked`, `401 bad_challenge`, `403 device_not_approved`, `401 invalid_credentials`. The bad-signature case returns the same generic error. Each failed password or 2FA check counts toward lockout.
 
+**Second factor:** send exactly one of `otp`, `recoveryCode`, or `passkey` (the JSON result of `navigator.credentials.get()` for the `passkey` options from `/challenge`, as produced by `@simplewebauthn/browser`). User verification (PIN or biometric) is required. A failed passkey counts toward the lockout like a wrong code.
+
 ### `POST /api/auth/refresh`
 
 Public (requires `x-vaulturi-client`). Rate limited.
@@ -257,7 +262,7 @@ Response `200`: `{ "ok": true }`
 
 Auth required. Rate limited (shared login group).
 
-Body: `{ "otp": "123456" }`
+Body: `{ "otp": "123456" }` or `{ "passkey": { ...assertion } }` (options from `POST /api/auth/passkey/options`)
 
 Response `200`: `{ "revealUntil": 1764200000000 }`
 
@@ -276,6 +281,12 @@ Response `200`:
 ```
 
 2FA-only unlock of the **same** session after a web page refresh. The share was issued at login and is stored encrypted with `SERVER_ENC_KEY`. It is useless alone: the client sealed the vault key with it and a non-extractable browser key (`sealVaultKeyForQuickUnlock` in `@vaulturi/crypto`). Same TOTP, replay and lockout rules as step-up, and it opens a reveal window. Audited as `quick_unlock` / `quick_unlock_failed`. The server refuses (and wipes the share) before checking the code when the session had no authenticated request for `QUICK_UNLOCK_IDLE_MINUTES` or the share is older than `QUICK_UNLOCK_MAX_HOURS` (audited as `quick_unlock_expired`). Every authenticated request refreshes the idle clock. Errors: `401 bad_otp`, `401 quick_unlock_unavailable` (app session, revoked or expired: sign in with the master password), `423 locked`.
+
+### `POST /api/auth/passkey/options`
+
+Auth required (does not count as activity for the quick unlock idle limit). Rate limited (own group).
+
+Response `200`: WebAuthn request options with a challenge bound to this session (2 minutes, single use), for `/step-up` and `/quick-unlock`. Errors: `404 no_passkeys`.
 
 ### `POST /api/auth/step-down`
 
@@ -504,6 +515,7 @@ Response `200`:
   "revealUntil": 0,
   "recoveryCodesLeft": 10,
   "revealWindowMs": 300000,
+  "passkeys": 0,
   "createdAt": 1764200000000
 }
 ```
@@ -550,6 +562,36 @@ Auth required. Step-up required.
 Generates 10 new recovery codes and invalidates all old ones.
 
 Response `200`: `{ "recoveryCodes": ["XXXX-XXXX-XXXX-XXXX", "..."] }`
+
+## Passkeys
+
+All routes need auth. Adding and removing need a step-up and are audited (`passkey_added`, `passkey_add_failed`, `passkey_removed`). At most 10 passkeys.
+
+### `GET /api/passkeys`
+
+Response `200`: `{ "passkeys": [{ "id": "base64url", "name": "Laptop", "rpId": "vault.example.com", "createdAt": 0, "lastUsedAt": null }], "rpId": "vault.example.com" }`
+
+### `POST /api/passkeys/register/options`
+
+Step-up required. Rate limited. Response `200`: WebAuthn creation options (`userVerification: required`, attestation `none`, algorithms EdDSA, ES256, RS256). Errors: `409 too_many_passkeys`.
+
+### `POST /api/passkeys/register/verify`
+
+Step-up required, plus a fresh TOTP code in the body (an open reveal window alone cannot add a lasting factor). Rate limited. Body: `{ "name": "Laptop", "otp": "123456", "response": { ...result of navigator.credentials.create() } }`. Response `200`: `{ "id", "name", "rpId", "createdAt" }`. Other online devices get a `passkey_added` WebSocket message. Errors: `401 bad_otp`, `400 passkey_invalid`, `409 passkey_exists`, `423 locked`.
+
+### `DELETE /api/passkeys/:id`
+
+Step-up required. Response `200`: `{ "ok": true }`. Errors: `404 unknown_passkey`.
+
+## Password health
+
+### `GET /api/vault/secrets`
+
+Step-up required. Audited as `health_check`. Response `200`: `{ "items": [{ "id": "uuid", "secret": "v1...." }] }` (every live item's encrypted secret part). The client decrypts and checks them in memory.
+
+### `POST /api/vault/breach`
+
+Auth required. Rate limited. Body: `{ "prefixes": ["21BD1", ...] }` (1 to 100 prefixes, each the first 5 hex characters of a SHA-1 hash; the web client shuffles them and adds random decoys). Prefixes travel in the body so they never appear in URLs or proxy logs. For each, the server asks `api.pwnedpasswords.com/range/<prefix>` (with `Add-Padding`) and returns `{ "results": { "21BD1": [["35-char suffix", count], ...] } }`. Errors: `404 breach_check_disabled` (`BREACH_CHECK=false`), `502 breach_check_unavailable`.
 
 ## Audit log
 

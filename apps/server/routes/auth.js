@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { validate, clientIp, limiter, requireAuth } from '../libs/middleware.js';
-import { unauthorized } from '../libs/errors.js';
 import * as S from '../functions/schemas.js';
 import { prelogin, issueChallenge, login, stepUp, quickUnlock } from '../functions/auth.js';
 import { rotateRefresh, revokeSession, endStepUp, sessionIdForRefresh, issueUnlockShare } from '../functions/sessions.js';
 import { audit } from '../functions/audit.js';
+import { rpFor, assertionOptions } from '../functions/passkeys.js';
+import { unauthorized, notFound } from '../libs/errors.js';
 import { sendSession, refreshCookieName, cookieOptions } from './sessionResponse.js';
 
 export default function authRoutes(ctx) {
@@ -12,13 +13,15 @@ export default function authRoutes(ctx) {
   const loginLimit = limiter(ctx.cfg, { windowMs: 15 * 60_000, limit: 30 });
   const refreshLimit = limiter(ctx.cfg, { windowMs: 60_000, limit: 30 });
   const auth = requireAuth(ctx);
+  // Does not count as activity, so it cannot keep quick unlock's server idle clock alive.
+  const authNoTouch = requireAuth(ctx, { touch: false });
 
   r.post('/prelogin', loginLimit, validate(S.prelogin), (req, res) => res.json(prelogin(ctx, req.body)));
 
-  r.post('/challenge', loginLimit, validate(S.challenge), (req, res) => res.json(issueChallenge(ctx, req.body)));
+  r.post('/challenge', loginLimit, validate(S.challenge), async (req, res) => res.json(await issueChallenge(ctx, req.body, rpFor(ctx, req))));
 
   r.post('/login', loginLimit, validate(S.login), async (req, res) => {
-    const out = await login(ctx, req.body, clientIp(req));
+    const out = await login(ctx, req.body, clientIp(req), rpFor(ctx, req));
     sendSession(ctx, res, req.body.client, out.session, {
       vault: out.vault,
       usedRecovery: out.usedRecovery,
@@ -69,13 +72,21 @@ export default function authRoutes(ctx) {
     res.json({ ok: true });
   });
 
-  r.post('/step-up', loginLimit, auth, validate(S.stepUp), (req, res) => {
-    res.json(stepUp(ctx, req.auth, req.body, clientIp(req)));
+  r.post('/step-up', loginLimit, auth, validate(S.stepUp), async (req, res) => {
+    res.json(await stepUp(ctx, req.auth, req.body, clientIp(req), rpFor(ctx, req)));
+  });
+
+  /** Passkey challenge for step-up or quick unlock on this session. 404 when none is registered. */
+  const optionsLimit = limiter(ctx.cfg, { windowMs: 15 * 60_000, limit: 60 });
+  r.post('/passkey/options', optionsLimit, authNoTouch, async (req, res) => {
+    const options = await assertionOptions(ctx, 'step_up', req.auth.sid, rpFor(ctx, req));
+    if (!options) throw notFound('no_passkeys');
+    res.json(options);
   });
 
   /** Web, after a page refresh: TOTP releases this session's quick-unlock share. */
-  r.post('/quick-unlock', loginLimit, auth, validate(S.stepUp), (req, res) => {
-    res.json(quickUnlock(ctx, req.auth, req.body, clientIp(req)));
+  r.post('/quick-unlock', loginLimit, auth, validate(S.stepUp), async (req, res) => {
+    res.json(await quickUnlock(ctx, req.auth, req.body, clientIp(req), rpFor(ctx, req)));
   });
 
   /** End the reveal window early (e.g. "hide all" button or client lock). */

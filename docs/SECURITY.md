@@ -91,7 +91,21 @@ whoever reaches it first.
 * Web: the refresh token lives in an `HttpOnly; SameSite=Strict; Secure` cookie scoped to
   `/api/auth`. The access token is kept in memory only, never in localStorage.
 * Apps: the refresh token lives in OS secure storage.
-* **Lock = sign out.** Unlocking again needs the master password + TOTP.
+* **Lock = sign out.** Unlocking again needs the master password + TOTP (or a passkey).
+* **Passkeys (WebAuthn).** An alternative to the TOTP code, never to the master password. Each
+  ceremony uses a server challenge that is single use, valid 2 minutes, and bound to its purpose
+  (login: the device; step-up / quick unlock: the session). User verification is required, the
+  signature counter is checked, and the RP ID / origin come from `PUBLIC_ORIGIN` (or the request
+  host when unset; set `PUBLIC_ORIGIN` behind a proxy). Login options are only returned to
+  whitelisted devices. Failures count toward the lockout. Removing one needs a step-up; adding one
+  also needs a fresh TOTP code and warns other online devices. Passkeys survive a master password
+  change and "sign out other devices": after a suspected compromise, review the list in Settings.
+* **Password health.** `GET /api/vault/secrets` hands the client every encrypted secret after a
+  step-up (audited). Analysis happens in browser memory and the results hold no passwords. The
+  breach check uses HIBP k-anonymity: the client sends 5-hex SHA-1 prefixes in POST bodies (not
+  URLs, so proxy logs never see them), shuffled and mixed with random decoys; the server forwards
+  them with padding and logs nothing. Residual risk: a compromised server still sees 20 bits of
+  SHA-1 per real password (not which item). `BREACH_CHECK=false` removes the outbound call.
 * **Quick unlock (web, page refresh only).** At login the server gives the web client a random
   32-byte share for that session (stored server-side encrypted with `SERVER_ENC_KEY`). The client
   encrypts the raw vault key under the share, then under a NON-EXTRACTABLE AES key it keeps in
@@ -181,7 +195,9 @@ background.
 * Usernames and device names are stored in plaintext (needed for login and device management).
   Item counts and timestamps are visible to the server.
 * The Docker image and the mobile app have **not** been build-tested yet (see the PR notes).
-* No passkey/WebAuthn yet. No offline mode yet.
+* Passkeys are a second factor only (an alternative to TOTP). They do not derive keys (no WebAuthn
+  PRF yet), so the master password and Secret Key remain required. Untested in the Electron app.
+* No offline mode yet.
 * Losing the master password **or** the Secret Key means losing the vault. That is by design.
 
 ## 11. Operational checklist

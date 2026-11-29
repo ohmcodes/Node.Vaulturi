@@ -144,7 +144,7 @@ Configuration is read from environment variables, and from a `.env` file at the 
 | `APP_NAME` | `Vaulturi` | Display name, used in TOTP labels and the UI |
 | `PORT` | `3016` | Listen port |
 | `HOST` | `127.0.0.1` | Listen address. Use `0.0.0.0` in containers |
-| `PUBLIC_ORIGIN` | unset (`http://localhost:<PORT>`) | Public origin. Used for WebSocket origin checks and cookie security. When unset, the WebSocket accepts an `Origin` whose host equals the request's `Host` (or `X-Forwarded-Host` behind a trusted proxy) |
+| `PUBLIC_ORIGIN` | unset (`http://localhost:<PORT>`) | Public origin. Used for WebSocket origin checks, cookie security and the passkey RP ID / origin (a passkey only works on the address it was registered on). When unset, the WebSocket accepts an `Origin` whose host equals the request's `Host` (or `X-Forwarded-Host` behind a trusted proxy) |
 | `AUTO_SECRETS` | `false` (`true` in the Docker image) | Generate missing secrets once in `<DATA_DIR>/secrets.env` (mode 600) and reuse them. Values from the environment win |
 | `DATA_DIR` | `./vaulturi-data` (relative to repo root; `/var/lib/vaulturi` in Docker) | Directory for `vaulturi.db`. Created with mode 700. A pre-0.2.0 `./data` folder is moved here automatically on start when this folder does not exist yet |
 | `DB_FILE` | unset | Overrides the database file path. Tests use `:memory:` |
@@ -157,6 +157,7 @@ Configuration is read from environment variables, and from a `.env` file at the 
 | `REVEAL_WINDOW_MINUTES` | `5` | How long a 2FA step-up keeps secrets revealable |
 | `QUICK_UNLOCK_IDLE_MINUTES` | `15` | Server-side idle limit for the 2FA-only unlock after a web refresh (no authenticated request for this long: master password again) |
 | `QUICK_UNLOCK_MAX_HOURS` | `12` | Hard maximum age of a session's quick-unlock share after the full login |
+| `BREACH_CHECK` | `true` | Password health: proxy Have I Been Pwned range lookups. `false` disables it and all outbound requests |
 | `ACCESS_TTL_MINUTES` | `10` | Access token lifetime |
 | `REFRESH_TTL_DAYS` | `14` | Refresh token and session lifetime |
 | `LOG_LEVEL` | `info` in production, `debug` otherwise | `fatal`, `error`, `warn`, `info`, `debug` |

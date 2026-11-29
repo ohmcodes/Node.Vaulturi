@@ -241,6 +241,14 @@ Vaulturi re-encrypts your vault key under the new password. Every other device i
 - **Move to a new authenticator:** Settings, Two-factor authentication, "Move 2FA to a new authenticator". The old code stops working once you confirm the new one.
 - **Recovery codes:** Settings shows how many recovery codes you have left. Generate new codes at any time. Old codes stop working.
 
+- **Passkeys:** Settings, Passkeys. Give it a name and press **Add passkey**, then confirm with Windows Hello, Touch ID, your phone or a security key (you will be asked for a 2FA code, and then a fresh code to confirm). Your other devices get a warning when a passkey is added. After that:
+  - **Sign in:** press **🔑 Use passkey** under the 2FA field, then **Unlock**. Your master password and Secret Key are still needed. The choice is remembered on that device.
+  - **Reveal secrets and the unlock after a refresh:** press **🔑 Use passkey instead**.
+  - A passkey only works on the address you added it on (for example `https://vault.example.com`). Your authenticator app keeps working as a fallback, and recovery codes are unchanged.
+  - Remove a passkey you no longer use from the same list.
+
+**Password health** (Tools, 🩺 Password health): press **Scan passwords** and confirm with 2FA. It lists passwords that were found in data breaches, are used on more than one item, are weak, or have not changed in over a year. Click an entry to open the item. Your passwords are decrypted and checked only in your browser. The breach check (on by default, untick it to skip) sends only the first 5 characters of each password's SHA-1 hash to Have I Been Pwned, through your server, so nobody can tell which password it was.
+
 Vaulturi uses standard TOTP: SHA-1, 6 digits, 30-second period. Codes are accepted for the current step plus or minus one step, and each code works only once.
 
 ## 12. Locking and auto-lock
@@ -303,7 +311,7 @@ No. Vaulturi is single-owner. Use Clip Relay only between your own devices.
 No browser extension yet. Copy and paste, or use Clip Relay. An autofill extension is planned.
 
 **Can I use passkeys?**
-Not yet. Passkeys (WebAuthn) are planned.
+Yes, in place of the 2FA code (see section 11). You still need your master password and Secret Key to sign in.
 
 **Where is my data stored?**
 In the server's database file (`vaulturi-data/vaulturi.db` by default). It is encrypted at the item level. Back it up with the server operator's backup command.

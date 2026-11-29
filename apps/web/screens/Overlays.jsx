@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useVault } from '../libs/vault.jsx';
 import { Modal, OtpInput, errMsg } from './ui.jsx';
+import { passkeySupported, sessionPasskey, passkeyError } from '../libs/passkey.js';
 
 function StepUp() {
   const v = useVault();
@@ -9,6 +10,18 @@ function StepUp() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   if (!v.stepUpReq) return null;
+  const canPasskey = v.account?.passkeys > 0 && passkeySupported();
+  const withPasskey = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      await v.submitStepUp({ passkey: await sessionPasskey() });
+    } catch (e) {
+      setErr(passkeyError(e) || errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const submit = async (code = otp) => {
     setBusy(true);
     setErr('');
@@ -29,6 +42,7 @@ function StepUp() {
         <p className="muted small">Enter the code from your authenticator to unlock secrets for {Math.round((v.account?.revealWindowMs || 300000) / 60000)} minutes.</p>
         <OtpInput value={otp} onChange={setOtp} onComplete={(c) => !busy && submit(c)} />
         {err && <div className="error">{err}</div>}
+        {canPasskey && <button type="button" className="btn" disabled={busy} onClick={withPasskey}>🔑 Use passkey instead</button>}
         <div className="row">
           <button type="button" className="btn" onClick={v.cancelStepUp}>Cancel</button>
           <span className="spacer" />

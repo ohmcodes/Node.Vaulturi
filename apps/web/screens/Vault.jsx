@@ -10,6 +10,7 @@ import Devices from './Devices.jsx';
 import Audit from './Audit.jsx';
 import Settings from './Settings.jsx';
 import Trash from './Trash.jsx';
+import Health from './Health.jsx';
 
 function subtitle(meta) {
   return meta.username || meta.host || meta.url || meta.service || meta.issuer || meta.ssid || meta.platform || meta.database || '';
@@ -20,7 +21,7 @@ export default function Vault({ appName }) {
   const [filter, setFilter] = useState({ type: 'all' });
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(null);
-  const [view, setView] = useState('item'); // item | new | edit | generator | devices | audit | settings | trash
+  const [view, setView] = useState('item'); // item | new | edit | generator | health | devices | audit | settings | trash
   const [navOpen, setNavOpen] = useState(false);
   const searchRef = useRef(null);
   const reveal = useCountdown(v.revealUntil);
@@ -94,6 +95,7 @@ export default function Vault({ appName }) {
           ))}
           <h6>Tools</h6>
           <button className={view === 'generator' ? 'on' : ''} onClick={() => tool('generator')}>⚙️ Generator</button>
+          <button className={view === 'health' ? 'on' : ''} onClick={() => tool('health')}>🩺 Password health</button>
           <button className={view === 'devices' ? 'on' : ''} onClick={() => tool('devices')}>
             📱 Devices {v.pendingDevices.length > 0 && <span className="badge warn">{v.pendingDevices.length}</span>}
           </button>
@@ -147,6 +149,7 @@ export default function Vault({ appName }) {
         )}
         {view === 'edit' && current && <ItemEditor item={current} onCancel={() => setView('item')} onSaved={() => setView('item')} />}
         {view === 'generator' && <Generator onBack={() => setView('item')} />}
+        {view === 'health' && <Health onBack={() => setView('item')} onOpen={(id) => { setSelected(id); setView('item'); }} />}
         {view === 'devices' && <Devices onBack={() => setView('item')} />}
         {view === 'audit' && <Audit onBack={() => setView('item')} />}
         {view === 'trash' && <Trash onBack={() => setView('item')} />}

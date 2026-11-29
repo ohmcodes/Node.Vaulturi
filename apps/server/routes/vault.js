@@ -1,5 +1,7 @@
 import express, { Router } from 'express';
-import { validate, clientIp, requireAuth, requireStepUp } from '../libs/middleware.js';
+import { validate, clientIp, requireAuth, requireStepUp, limiter } from '../libs/middleware.js';
+import { breachRanges } from '../functions/breach.js';
+import { rpFor } from '../functions/passkeys.js';
 import * as S from '../functions/schemas.js';
 import * as Items from '../functions/items.js';
 import * as Account from '../functions/account.js';
@@ -25,8 +27,19 @@ export default function vaultRoutes(ctx) {
     res.json(Items.importItems(ctx, req.body, req.auth, clientIp(req)));
   });
 
+  // Password health (decrypted and checked in the browser).
+  r.get('/secrets', stepUp, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(Items.allSecrets(ctx, req.auth, clientIp(req)));
+  });
+  // Prefixes travel in the body (never in URLs or proxy logs), up to 100 per request.
+  const breachLimit = limiter(ctx.cfg, { windowMs: 15 * 60_000, limit: 300 });
+  r.post('/breach', breachLimit, validate(S.breachPrefixes), async (req, res) => {
+    res.json(await breachRanges(ctx, req.body.prefixes));
+  });
+
   // Account
-  r.get('/account', (req, res) => res.json(Account.accountInfo(ctx, req.auth)));
+  r.get('/account', (req, res) => res.json(Account.accountInfo(ctx, req.auth, rpFor(ctx, req).rpID)));
   r.post('/account/password', stepUp, validate(S.passwordChange), async (req, res) => {
     res.json(await Account.changePassword(ctx, req.body, req.auth, clientIp(req)));
   });

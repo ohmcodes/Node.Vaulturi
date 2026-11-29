@@ -17,6 +17,7 @@ import authRoutes from '../routes/auth.js';
 import deviceRoutes from '../routes/devices.js';
 import itemRoutes from '../routes/items.js';
 import vaultRoutes from '../routes/vault.js';
+import passkeyRoutes from '../routes/passkeys.js';
 
 export async function createContext(cfg) {
   const log = createLogger(cfg.logLevel);
@@ -107,6 +108,7 @@ export function createApp(ctx) {
   app.use('/api/devices', deviceRoutes(ctx));
   app.use('/api/items', itemRoutes(ctx));
   app.use('/api/vault', vaultRoutes(ctx));
+  app.use('/api/passkeys', passkeyRoutes(ctx));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'not_found')));
 
   // Serve the built web client (same origin => no CORS needed anywhere).

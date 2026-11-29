@@ -6,6 +6,7 @@ import { unauthorized, forbidden, badRequest } from '../libs/errors.js';
 import { getOwner, generateRecoveryCodes, remainingRecoveryCodes, recordFailure, assertNotLocked, resetFailures } from './owner.js';
 import { revokeAllSessions } from './sessions.js';
 import { audit } from './audit.js';
+import { passkeyCount } from './passkeys.js';
 
 export async function changePassword(ctx, body, auth, ip) {
   assertNotLocked(ctx);
@@ -51,7 +52,7 @@ export function regenerateRecoveryCodes(ctx, auth, ip) {
   return { recoveryCodes: codes };
 }
 
-export function accountInfo(ctx, auth) {
+export function accountInfo(ctx, auth, rpID) {
   const o = getOwner(ctx);
   const s = ctx.db.prepare('SELECT step_up_until FROM sessions WHERE id = ?').get(auth.sid);
   return {
@@ -61,6 +62,7 @@ export function accountInfo(ctx, auth) {
     revealUntil: s?.step_up_until ?? 0,
     recoveryCodesLeft: remainingRecoveryCodes(ctx),
     revealWindowMs: ctx.cfg.revealWindowMs,
+    passkeys: passkeyCount(ctx, rpID), // usable here (passkeys are bound to the address)
     createdAt: o.created_at,
   };
 }
