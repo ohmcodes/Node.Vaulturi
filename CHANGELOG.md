@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Passkeys (WebAuthn): use Windows Hello, Touch ID, a phone or a security key instead of the 2FA code at sign-in, when revealing secrets, and for the 2FA-only unlock after a refresh. The master password and Secret Key are still required to sign in, and the authenticator app keeps working. Manage them in Settings, Passkeys. Adding one needs a fresh 2FA code and warns your other devices; adding and removing are logged. New `/api/passkeys` routes, `POST /api/auth/passkey/options`, and `passkeys` / `webauthn_challenges` tables.
+- Password health (Tools, Password health): finds weak, reused, old and breached passwords. Passwords are decrypted and checked only in the browser. The optional breach check sends just the first 5 characters of each password's SHA-1 hash to Have I Been Pwned, through your server, batched, shuffled and mixed with decoys (`POST /api/vault/breach`, turn off with `BREACH_CHECK=false`). New `GET /api/vault/secrets` (step-up, audited as `health_check`).
 - Quick unlock: refreshing the page in the same tab only asks for your 2FA code. A new tab, Lock, the idle timeout (also across refreshes) and sign-out still need the master password + 2FA. The vault key is sealed with a server share released only for a valid TOTP and a non-extractable browser key (new `POST /api/auth/quick-unlock`, `sessions.unlock_share` column).
 - 2FA auto-paste: focusing a 2FA field fills in a 6-digit code from the clipboard (desktop app: through a main-process helper that only ever returns a 6-digit code).
 - Back button on every screen when the list is hidden (phones and narrow windows): generator, devices, activity log, trash, settings, item and editor.

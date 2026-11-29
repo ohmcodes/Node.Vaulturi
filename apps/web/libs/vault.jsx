@@ -7,6 +7,7 @@ import { GET, POST, PUT, DEL, setAccessToken, setSessionId, setApiHandlers, refr
 import { connectSocket } from './socket.js';
 import { copyText } from './clipboard.js';
 import { forgetSession, touch } from './quickUnlock.js';
+import { saveProfile } from './deviceStore.js';
 
 const VaultCtx = createContext(null);
 export const useVault = () => useContext(VaultCtx);
@@ -116,8 +117,9 @@ export function VaultProvider({ children, onLocked }) {
 
   // ---------- step-up ----------
   const requestStepUp = useCallback(() => new Promise((resolve, reject) => setStepUpReq({ resolve, reject })), []);
-  const submitStepUp = useCallback(async (otp) => {
-    const r = await POST('/api/auth/step-up', { otp }, { retry: false });
+  /** factor: a 6-digit code, or { passkey } (a WebAuthn assertion). */
+  const submitStepUp = useCallback(async (factor) => {
+    const r = await POST('/api/auth/step-up', typeof factor === 'string' ? { otp: factor } : factor, { retry: false });
     setRevealUntil(r.revealUntil);
     stepUpReq?.resolve();
     setStepUpReq(null);
@@ -151,6 +153,14 @@ export function VaultProvider({ children, onLocked }) {
     setIncomingClip(null);
   }, [incomingClip, copy]);
 
+  /** Account info; also remembers on this device whether passkeys exist (for the sign-in screens). */
+  const reloadAccount = useCallback(async () => {
+    const a = await GET('/api/vault/account');
+    setAccount(a);
+    saveProfile({ passkeys: a.passkeys || 0 }).catch(() => {});
+    return a;
+  }, []);
+
   // ---------- lock / unlock ----------
   const lock = useCallback(async (reason = 'manual') => {
     if (!vaultKey.current) return; // already locked (e.g. our own logout echoed back over the socket)
@@ -183,10 +193,14 @@ export function VaultProvider({ children, onLocked }) {
     setAccessToken(accessToken);
     setRevealUntil(ru || 0);
     setUnlocked(true);
-    await Promise.all([refreshItems(), loadSettings(), GET('/api/vault/account').then(setAccount)]);
+    await Promise.all([refreshItems(), loadSettings(), reloadAccount()]);
     socket.current = connectSocket(() => tokenRef.current, async (msg) => {
       if (msg.type === 'items_changed') refreshItems().catch(() => {});
       else if (msg.type === 'settings_changed') loadSettings().catch(() => {});
+      else if (msg.type === 'passkey_added') {
+        toast(`A passkey "${msg.name}" was added from another device. If that was not you, remove it in Settings and sign out other devices.`, 'warn', 12000);
+        reloadAccount().catch(() => {});
+      }
       else if (msg.type === 'lock') lock('revoked');
       else if (msg.type === 'device_pending') {
         setPendingDevices((p) => [...p.filter((d) => d.deviceId !== msg.deviceId), msg]);
@@ -205,7 +219,7 @@ export function VaultProvider({ children, onLocked }) {
         toast(msg.delivered ? `Sent to ${msg.delivered} device(s). Expires in 60s.` : 'Queued for 60s (no other device online).');
       }
     });
-  }, [refreshItems, loadSettings, lock, toast]);
+  }, [refreshItems, loadSettings, reloadAccount, lock, toast]);
 
   useEffect(() => {
     setApiHandlers({
@@ -253,13 +267,13 @@ export function VaultProvider({ children, onLocked }) {
     unlocked, items, settings, revealUntil, account, toasts, incomingClip, pendingDevices, stepUpReq,
     unlock, lock, refreshItems, loadTrash, saveItem, toggleFavorite, trashItem, restoreItem, purgeItem, reveal,
     saveSettings, importPlainItems, submitStepUp, cancelStepUp, requestStepUp, hideSecrets, copy, sendClip,
-    acceptClip, dismissClip: () => setIncomingClip(null), toast, setRevealUntil, setPendingDevices,
+    acceptClip, dismissClip: () => setIncomingClip(null), toast, setRevealUntil, setPendingDevices, reloadAccount,
     getVaultKey: () => vaultKey.current,
     getKeyMaterial: () => keyMaterial.current,
     setKeyMaterial: (km) => { keyMaterial.current = km; },
   }), [unlocked, items, settings, revealUntil, account, toasts, incomingClip, pendingDevices, stepUpReq, unlock, lock,
     refreshItems, loadTrash, saveItem, toggleFavorite, trashItem, restoreItem, purgeItem, reveal, saveSettings,
-    importPlainItems, submitStepUp, cancelStepUp, requestStepUp, hideSecrets, copy, sendClip, acceptClip, toast]);
+    importPlainItems, submitStepUp, cancelStepUp, requestStepUp, hideSecrets, copy, sendClip, acceptClip, toast, reloadAccount]);
 
   return <VaultCtx.Provider value={value}>{children}</VaultCtx.Provider>;
 }

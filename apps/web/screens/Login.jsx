@@ -1,10 +1,11 @@
-// Unlock: master password + Secret Key (remembered or typed) + TOTP (or a recovery code),
+// Unlock: master password + Secret Key (remembered or typed) + TOTP (or a passkey, or a recovery code),
 // signed with this device's key.
 import { useEffect, useState } from 'react';
 import { deriveMasterKeys, unwrapVaultKey, signLogin } from '@vaulturi/crypto';
 import { POST } from '../libs/api.js';
 import { getProfile, saveProfile, forgetDevice } from '../libs/deviceStore.js';
 import { rememberSession } from '../libs/quickUnlock.js';
+import { passkeySupported, signWithPasskey, passkeyError } from '../libs/passkey.js';
 import { Logo, Field, OtpInput, PasswordInput, errMsg } from './ui.jsx';
 
 const REASONS = {
@@ -20,7 +21,10 @@ export default function Login({ appName, device, reason, onUnlocked }) {
   const [pw, setPw] = useState('');
   const [sk, setSk] = useState('');
   const [otp, setOtp] = useState('');
-  const [useRecovery, setUseRecovery] = useState(false);
+  const [factor, setFactor] = useState('otp'); // otp | passkey | recovery
+  const useRecovery = factor === 'recovery';
+  // Unknown on a new device (learned after the first unlock), so offer it until we know there are none.
+  const canPasskey = passkeySupported() && profile?.passkeys !== 0;
   const [recovery, setRecovery] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,6 +35,7 @@ export default function Login({ appName, device, reason, onUnlocked }) {
       setProfile(p);
       setUsername(p.username || '');
       setSk(p.secretKey || '');
+      if (p.factor === 'passkey' && p.passkeys > 0 && passkeySupported()) setFactor('passkey');
     });
   }, []);
 
@@ -49,10 +54,15 @@ export default function Login({ appName, device, reason, onUnlocked }) {
       setStage('Signing in...');
       const body = { username, authKey, deviceId: device.deviceId, nonce: ch.nonce, signature, client: 'web' };
       if (useRecovery) body.recoveryCode = recovery.trim();
-      else body.otp = otp;
+      else if (factor === 'passkey') {
+        if (!ch.passkey) throw new Error('No passkey is registered for this address. Use your 2FA code.');
+        setStage('Waiting for your passkey...');
+        body.passkey = await signWithPasskey(ch.passkey);
+        setStage('Signing in...');
+      } else body.otp = otp;
       const r = await POST('/api/auth/login', body, { auth: false });
       const key = await unwrapVaultKey(encKey, r.vault.wrappedVaultKey);
-      await saveProfile({ username, secretKey: profile?.secretKey ? sk : undefined });
+      await saveProfile({ username, secretKey: profile?.secretKey ? sk : undefined, ...(useRecovery ? {} : { factor }) });
       await rememberSession({ sid: r.sid, share: r.unlockShare, encKey, wrappedVaultKey: r.vault.wrappedVaultKey });
       setPw('');
       onUnlocked({ accessToken: r.accessToken, sid: r.sid, revealUntil: r.revealUntil, key, wrappedVaultKey: r.vault.wrappedVaultKey, kdf: r.vault.kdf, usedRecovery: r.usedRecovery, recoveryCodesLeft: r.recoveryCodesLeft });
@@ -60,7 +70,7 @@ export default function Login({ appName, device, reason, onUnlocked }) {
       if (e2.code === 'device_not_approved') {
         await forgetDevice();
         setErr('This device is no longer on the whitelist. Reload to request access again.');
-      } else setErr(errMsg(e2));
+      } else setErr(passkeyError(e2) || errMsg(e2));
       setOtp('');
     } finally {
       setBusy(false);
@@ -86,24 +96,26 @@ export default function Login({ appName, device, reason, onUnlocked }) {
         ) : (
           <div className="muted small">Secret Key remembered on this device ({sk.slice(0, 10)}...)</div>
         )}
-        {!useRecovery ? (
+        {factor === 'otp' && (
           <Field label="2FA code">
             <OtpInput value={otp} onChange={setOtp} autoFocus={false} />
           </Field>
-        ) : (
+        )}
+        {factor === 'passkey' && <div className="muted small">🔑 You will confirm with your passkey after pressing Unlock.</div>}
+        {useRecovery && (
           <Field label="Recovery code" hint="Single use. Re-enroll 2FA in Settings afterwards.">
             <input className="input mono" value={recovery} onChange={(e) => setRecovery(e.target.value)} autoComplete="off" />
           </Field>
         )}
         {err && <div className="error">{err}</div>}
         {stage && <div className="muted small">{stage}</div>}
-        <button className="btn primary" disabled={busy || !pw || !sk || !username || (useRecovery ? recovery.length < 8 : otp.length !== 6)}>
+        <button className="btn primary" disabled={busy || !pw || !sk || !username || (useRecovery ? recovery.length < 8 : factor === 'otp' && otp.length !== 6)}>
           Unlock
         </button>
-        <div className="row">
-          <button type="button" className="btn ghost small" onClick={() => setUseRecovery((v) => !v)}>
-            {useRecovery ? 'Use authenticator code' : 'Lost your authenticator?'}
-          </button>
+        <div className="row wrap">
+          {canPasskey && factor !== 'passkey' && <button type="button" className="btn ghost small" onClick={() => setFactor('passkey')}>🔑 Use passkey</button>}
+          {factor !== 'otp' && <button type="button" className="btn ghost small" onClick={() => setFactor('otp')}>Use authenticator code</button>}
+          {!useRecovery && <button type="button" className="btn ghost small" onClick={() => setFactor('recovery')}>Lost your authenticator?</button>}
           <span className="spacer" />
           <span className="muted small">Device: {device.name}</span>
         </div>

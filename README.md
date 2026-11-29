@@ -8,6 +8,8 @@ It stores passwords, API keys and secrets, JWT and other tokens, server IPs with
 
 - **Zero-knowledge:** items are encrypted in the browser or app before upload. The server holds two opaque ciphertexts per item.
 - **Two-secret key derivation:** Argon2id(master password) plus a 128-bit Secret Key (the "Emergency Kit").
+- **Passkeys:** Windows Hello, Touch ID, a phone or a security key can stand in for the 2FA code. The master password is still required.
+- **Password health:** weak, reused, old and breached passwords, checked in the browser (breach check by k-anonymity, only 5 hash characters leave).
 - **2FA-gated secrets:** the list shows titles and usernames. Passwords and keys are released only inside a TOTP "reveal window" (default 5 minutes), and every reveal is audited.
 - **Device whitelist:** each device has its own ECDSA P-256 key. New devices wait for approval from a trusted device.
 - **Clip Relay:** send a value to your other online devices. It is end-to-end encrypted, relayed over WebSocket, and kept in server memory for 60 seconds only.
@@ -138,7 +140,7 @@ npm test -w @vaulturi/shared              # generator, TOTP, search, categories
 
 ## Status and roadmap
 
-Version 0.1.0 is the first feature-complete release for the web and desktop clients. Not yet done: passkeys (WebAuthn), a browser autofill extension, an offline read-only cache, mobile item editing, mobile biometric quick-unlock, and a tray icon. See [FEATURES.md](FEATURES.md).
+Version 0.1.0 is the first feature-complete release for the web and desktop clients. Not yet done: a browser autofill extension, an offline read-only cache, mobile item editing, mobile biometric quick-unlock, and a tray icon. See [FEATURES.md](FEATURES.md).
 
 ## Name
 

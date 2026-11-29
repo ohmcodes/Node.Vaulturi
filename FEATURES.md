@@ -40,8 +40,10 @@ Status key: `[x]` done, `[ ]` planned or not yet done. Mobile items are marked "
 - [x] HTTPS enforcement and HSTS (optional, on in production)
 - [x] Hash-chained append-only activity log with on-demand verification
 - [x] Server logs without request bodies
-- [ ] Enforce the 20,000-item total limit on encrypted vault import (currently only the per-request limit applies)
-- [ ] Passkeys (WebAuthn) as a sign-in factor
+- [x] Enforce the 20,000-item total limit on encrypted vault import
+- [x] Passkeys (WebAuthn) as an alternative to the 2FA code (sign-in, step-up, quick unlock)
+- [ ] Passkeys in the desktop app (code complete, untested) and the mobile app
+- [x] Password health: weak, reused, old and breached passwords (checked in the browser; breach check via k-anonymity)
 
 ## Clip Relay
 

@@ -71,7 +71,7 @@ export const limiter = (cfg, { windowMs, limit }) =>
  * Requires a valid access token for a live session on an approved device.
  * Sets req.auth = { sid, deviceId, stepUpUntil }.
  */
-export const requireAuth = (ctx) => async (req, _res, next) => {
+export const requireAuth = (ctx, { touch = true } = {}) => async (req, _res, next) => {
   const h = req.headers.authorization || '';
   const m = /^Bearer (.+)$/.exec(h);
   if (!m) return next(unauthorized('no_token'));
@@ -91,7 +91,7 @@ export const requireAuth = (ctx) => async (req, _res, next) => {
   if (s.status !== 'approved') return next(unauthorized('device_not_approved'));
   // lastActiveAt is the value BEFORE this request, so quick unlock can check the idle limit.
   req.auth = { sid: s.id, deviceId: s.device_id, stepUpUntil: s.step_up_until, lastActiveAt: s.last_active_at || 0 };
-  ctx.db.prepare('UPDATE sessions SET last_active_at = ? WHERE id = ?').run(Date.now(), s.id);
+  if (touch) ctx.db.prepare('UPDATE sessions SET last_active_at = ? WHERE id = ?').run(Date.now(), s.id);
   next();
 };
 

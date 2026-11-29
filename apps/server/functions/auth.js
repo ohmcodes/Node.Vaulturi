@@ -9,6 +9,7 @@ import {
 } from './owner.js';
 import { createSession, grantStepUp, getUnlockShare, wipeUnlockShare } from './sessions.js';
 import { audit } from './audit.js';
+import { assertionOptions, verifyAssertion } from './passkeys.js';
 
 const CHALLENGE_TTL = 2 * 60_000;
 
@@ -22,16 +23,24 @@ export function prelogin(ctx, { username }) {
   return { salt: ctx.keys.mac(`fake-salt|${username.toLowerCase()}`).slice(0, 22), params: KDF_DEFAULTS };
 }
 
-export function issueChallenge(ctx, { deviceId }) {
+/** Second factor for step-up / quick unlock: a TOTP code or a passkey assertion bound to this session. */
+async function checkSecondFactor(ctx, auth, { otp, passkey }, rp) {
+  if (passkey) return verifyAssertion(ctx, 'step_up', auth.sid, passkey, rp);
+  return checkOwnerTotp(ctx, otp);
+}
+
+export async function issueChallenge(ctx, { deviceId }, rp) {
   const d = ctx.db.prepare('SELECT status FROM devices WHERE id = ?').get(deviceId);
   if (!d || d.status === 'revoked') throw forbidden('device_not_approved', 'This device is not on the whitelist.');
   if (d.status === 'pending') throw forbidden('device_pending', 'This device is waiting for approval.', { status: 'pending' });
   const nonce = randomToken(32);
   ctx.db.prepare('INSERT INTO challenges (nonce, device_id, expires_at) VALUES (?, ?, ?)').run(nonce, deviceId, Date.now() + CHALLENGE_TTL);
-  return { nonce, expiresInSec: CHALLENGE_TTL / 1000 };
+  // Passkey options too (only for whitelisted devices, so credential ids are not public).
+  const passkey = rp ? await assertionOptions(ctx, 'login', deviceId, rp) : null;
+  return { nonce, expiresInSec: CHALLENGE_TTL / 1000, ...(passkey ? { passkey } : {}) };
 }
 
-export async function login(ctx, body, ip) {
+export async function login(ctx, body, ip, rp) {
   if (!isInitialized(ctx.db)) throw conflict('not_initialized');
   assertNotLocked(ctx);
 
@@ -60,7 +69,8 @@ export async function login(ctx, body, ip) {
   let secondOk = false;
   let usedRecovery = false;
   if (userOk && keyOk) {
-    if (body.otp) secondOk = checkOwnerTotp(ctx, body.otp);
+    if (body.passkey) secondOk = await verifyAssertion(ctx, 'login', body.deviceId, body.passkey, rp);
+    else if (body.otp) secondOk = checkOwnerTotp(ctx, body.otp);
     else if (body.recoveryCode) secondOk = usedRecovery = consumeRecoveryCode(ctx, body.recoveryCode);
   }
   if (!(userOk && keyOk && secondOk)) {
@@ -72,7 +82,7 @@ export async function login(ctx, body, ip) {
   resetFailures(ctx);
   ctx.db.prepare('UPDATE devices SET last_seen_at = ?, last_ip = ? WHERE id = ?').run(Date.now(), ip, dev.id);
   const session = await createSession(ctx, dev.id, { stepUp: true });
-  audit(ctx, usedRecovery ? 'login_recovery_code' : 'login', { deviceId: dev.id, ip });
+  audit(ctx, usedRecovery ? 'login_recovery_code' : 'login', { deviceId: dev.id, ip, ...(body.passkey ? { detail: { factor: 'passkey' } } : {}) });
   return {
     session,
     vault: { wrappedVaultKey: o.wrapped_vault_key, kdf: { salt: o.kdf_salt, params: JSON.parse(o.kdf_params) } },
@@ -82,7 +92,7 @@ export async function login(ctx, body, ip) {
 }
 
 /** 2FA-only unlock of an existing session (web, after a page refresh). Same checks as step-up. */
-export function quickUnlock(ctx, auth, { otp }, ip) {
+export async function quickUnlock(ctx, auth, body, ip, rp) {
   assertNotLocked(ctx);
   const got = getUnlockShare(ctx, auth.sid);
   if (!got) throw unauthorized('quick_unlock_unavailable', 'Sign in with your master password.');
@@ -95,27 +105,27 @@ export function quickUnlock(ctx, auth, { otp }, ip) {
     throw unauthorized('quick_unlock_unavailable', 'Sign in with your master password.');
   }
   const { share } = got;
-  if (!checkOwnerTotp(ctx, otp)) {
+  if (!(await checkSecondFactor(ctx, auth, body, rp))) {
     recordFailure(ctx);
     audit(ctx, 'quick_unlock_failed', { deviceId: auth.deviceId, ip });
     throw unauthorized('bad_otp', 'That 2FA code did not match.');
   }
   resetFailures(ctx);
   const revealUntil = grantStepUp(ctx, auth.sid);
-  audit(ctx, 'quick_unlock', { deviceId: auth.deviceId, ip });
+  audit(ctx, 'quick_unlock', { deviceId: auth.deviceId, ip, ...(body.passkey ? { detail: { factor: 'passkey' } } : {}) });
   const o = getOwner(ctx);
   return { share, revealUntil, vault: { wrappedVaultKey: o.wrapped_vault_key, kdf: { salt: o.kdf_salt, params: JSON.parse(o.kdf_params) } } };
 }
 
-export function stepUp(ctx, auth, { otp }, ip) {
+export async function stepUp(ctx, auth, body, ip, rp) {
   assertNotLocked(ctx);
-  if (!checkOwnerTotp(ctx, otp)) {
+  if (!(await checkSecondFactor(ctx, auth, body, rp))) {
     recordFailure(ctx);
     audit(ctx, 'step_up_failed', { deviceId: auth.deviceId, ip });
     throw unauthorized('bad_otp', 'That 2FA code did not match.');
   }
   resetFailures(ctx);
   const until = grantStepUp(ctx, auth.sid);
-  audit(ctx, 'step_up', { deviceId: auth.deviceId, ip });
+  audit(ctx, 'step_up', { deviceId: auth.deviceId, ip, ...(body.passkey ? { detail: { factor: 'passkey' } } : {}) });
   return { revealUntil: until };
 }

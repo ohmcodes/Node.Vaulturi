@@ -122,6 +122,7 @@ export function attachWebSocket(server, ctx) {
   // Push hints to connected devices.
   events.on('items_changed', (e) => broadcast({ type: 'items_changed', id: e.id ?? null }, e.by));
   events.on('settings_changed', (e) => broadcast({ type: 'settings_changed' }, e.by));
+  events.on('passkey_added', (e) => broadcast({ type: 'passkey_added', name: e.name }, e.by));
   events.on('device_pending', (e) => broadcast({ type: 'device_pending', deviceId: e.deviceId, name: e.name, fingerprint: e.fingerprint }));
   events.on('session_revoked', ({ sid }) => {
     for (const c of clients) if (c.sid === sid) {

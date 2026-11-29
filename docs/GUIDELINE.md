@@ -51,6 +51,22 @@ or a password-only unlock without 2FA. Both weaken the model. Signing out on loc
 and strong. Unlock costs about one second of Argon2 plus a TOTP code. If this becomes annoying,
 the right next step is **passkeys** (WebAuthn PRF), not caching keys.
 
+### Why are passkeys only a second factor?
+A passkey replacing the TOTP code is safe and simple: the server checks a signature, nothing about
+the encryption changes, and the master password + Secret Key still derive the keys. Replacing the
+*master password* would need WebAuthn PRF to derive (or wrap) a key on the client, which not every
+authenticator supports and which needs a new versioned key scheme. Rules for passkey code
+(`functions/passkeys.js`): every challenge goes through `storeChallenge` / `consumeChallenge` with
+a purpose and a binding, `userVerification` stays `required`, never call `verifyAssertion` with a
+challenge from another purpose, and the options endpoint uses `requireAuth(ctx, { touch: false })`
+so it cannot keep quick unlock alive.
+
+### Why does the server proxy the breach check?
+Calling HIBP from the browser would mean opening the CSP's `connect-src` to a third-party host.
+Proxying keeps the CSP closed, and the server learns nothing HIBP would not. Prefixes go in POST
+bodies (a reverse proxy like Caddy logs full URLs), shuffled with decoys so request order and count
+do not map back to items. The browser does the hashing and the matching.
+
 ### Then why does a page refresh only ask for 2FA (quick unlock)?
 Losing the vault on every refresh was the most common complaint, so the web client does cache the
 vault key, but never in a form anything can open alone: sealed under a server share (released

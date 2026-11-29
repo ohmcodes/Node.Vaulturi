@@ -83,6 +83,23 @@ const MIGRATIONS = [
   `ALTER TABLE sessions ADD COLUMN unlock_share TEXT;
    ALTER TABLE sessions ADD COLUMN unlock_share_at INTEGER;
    ALTER TABLE sessions ADD COLUMN last_active_at INTEGER;`,
+  // v3: passkeys (WebAuthn) as an alternative second factor, and their one-time challenges.
+  `CREATE TABLE passkeys (
+    id TEXT PRIMARY KEY,
+    public_key TEXT NOT NULL,
+    counter INTEGER NOT NULL DEFAULT 0,
+    transports TEXT,
+    name TEXT NOT NULL,
+    rp_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER
+  );
+  CREATE TABLE webauthn_challenges (
+    challenge TEXT PRIMARY KEY,
+    purpose TEXT NOT NULL,
+    bind TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );`,
 ];
 
 /**

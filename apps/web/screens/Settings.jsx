@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { deriveMasterKeys, rewrapVaultKey, newSalt, KDF_DEFAULTS, decryptJSON, aad } from '@vaulturi/crypto';
 import { CATEGORIES, APP_NAME } from '@vaulturi/shared';
-import { GET, POST } from '../libs/api.js';
+import { GET, POST, DEL } from '../libs/api.js';
 import { getProfile, saveProfile, forgetDevice } from '../libs/deviceStore.js';
 import { detectAndParse } from '../libs/importers.js';
 import { useVault } from '../libs/vault.jsx';
 import { BackButton, Field, OtpInput, PasswordInput, StrengthMeter, errMsg, downloadText, emergencyKitText } from './ui.jsx';
 import { copyText } from '../libs/clipboard.js';
+import { passkeySupported, addPasskey, passkeyError } from '../libs/passkey.js';
 import { estimateEntropy } from '@vaulturi/shared';
 
 function Section({ title, children }) {
@@ -263,6 +264,58 @@ function ThisDevice() {
   );
 }
 
+function Passkeys() {
+  const v = useVault();
+  const [list, setList] = useState([]);
+  const [name, setName] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [otpReq, setOtpReq] = useState(null); // { resolve } while waiting for the confirming 2FA code
+  const [otp, setOtp] = useState('');
+  const askOtp = () => new Promise((resolve) => { setOtp(''); setOtpReq({ resolve }); });
+  const load = () => GET('/api/passkeys').then((r) => setList(r.passkeys)).catch((e) => setErr(errMsg(e)));
+  useEffect(() => { load(); }, []);
+  const run = async (fn) => {
+    setErr('');
+    setBusy(true);
+    try {
+      await fn();
+      await load();
+      await v.reloadAccount();
+    } catch (e) {
+      if (e.message !== 'cancelled') setErr(passkeyError(e) || errMsg(e));
+    } finally {
+      setBusy(false);
+      setOtpReq(null);
+    }
+  };
+  return (
+    <Section title="Passkeys">
+      <p className="muted small">Use Windows Hello, Touch ID, your phone or a security key instead of the 2FA code. You still need your master password to sign in, and your authenticator app keeps working as a fallback.</p>
+      {list.map((k) => (
+        <div key={k.id} className="row">
+          <span style={{ flex: 1 }}>🔑 {k.name} <span className="muted small">added {new Date(k.createdAt).toLocaleDateString()}{k.lastUsedAt ? `, last used ${new Date(k.lastUsedAt).toLocaleDateString()}` : ''}</span></span>
+          <button className="btn sm danger" disabled={busy} onClick={() => run(() => DEL(`/api/passkeys/${k.id}`))}>Remove</button>
+        </div>
+      ))}
+      {passkeySupported() ? (
+        <div className="row wrap">
+          <input className="input" style={{ flex: 1, minWidth: 160 }} placeholder="Name, e.g. Laptop" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} />
+          <button className="btn" disabled={busy || !name.trim()} onClick={() => run(async () => { await addPasskey(name.trim(), askOtp); setName(''); v.toast('Passkey added.'); })}>Add passkey</button>
+        </div>
+      ) : (
+        <div className="muted small">This browser does not support passkeys.</div>
+      )}
+      {otpReq && (
+        <Field label="Confirm with a 2FA code" hint="Adding a sign-in factor needs a fresh code. If you just entered one, wait for the next.">
+          <OtpInput value={otp} onChange={setOtp} onComplete={(c) => otpReq.resolve(c)} />
+        </Field>
+      )}
+      {err && <div className="error">{err}</div>}
+    </Section>
+  );
+}
+
 export default function Settings({ onBack }) {
   return (
     <>
@@ -272,6 +325,7 @@ export default function Settings({ onBack }) {
         <CustomCategories />
         <ChangePassword />
         <TwoFactor />
+        <Passkeys />
         <Backup />
         <ThisDevice />
       </div>

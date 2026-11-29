@@ -90,6 +90,13 @@ export function exportVault(ctx, auth, ip) {
   };
 }
 
+/** Every live item's encrypted secret part, for the client-side password health check. */
+export function allSecrets(ctx, auth, ip) {
+  const rows = ctx.db.prepare('SELECT id, secret_ct FROM items WHERE deleted_at IS NULL').all();
+  audit(ctx, 'health_check', { deviceId: auth.deviceId, ip, detail: { count: rows.length } });
+  return { items: rows.map((r) => ({ id: r.id, secret: r.secret_ct })) };
+}
+
 /** Import already-encrypted items (re-encrypted client side under the current vault key). */
 export function importItems(ctx, { items }, auth, ip) {
   const now = Date.now();
