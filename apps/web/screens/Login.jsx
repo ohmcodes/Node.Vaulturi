@@ -20,6 +20,7 @@ export default function Login({ appName, device, reason, onUnlocked }) {
   const [username, setUsername] = useState('');
   const [pw, setPw] = useState('');
   const [sk, setSk] = useState('');
+  const [remember, setRemember] = useState(true); // keep the Secret Key on this device after a good sign-in
   const [otp, setOtp] = useState('');
   const [factor, setFactor] = useState('otp'); // otp | passkey | recovery
   const useRecovery = factor === 'recovery';
@@ -35,6 +36,7 @@ export default function Login({ appName, device, reason, onUnlocked }) {
       setProfile(p);
       setUsername(p.username || '');
       setSk(p.secretKey || '');
+      setRemember(true);
       if (p.factor === 'passkey' && p.passkeys > 0 && passkeySupported()) setFactor('passkey');
     });
   }, []);
@@ -62,7 +64,7 @@ export default function Login({ appName, device, reason, onUnlocked }) {
       } else body.otp = otp;
       const r = await POST('/api/auth/login', body, { auth: false });
       const key = await unwrapVaultKey(encKey, r.vault.wrappedVaultKey);
-      await saveProfile({ username, secretKey: profile?.secretKey ? sk : undefined, ...(useRecovery ? {} : { factor }) });
+      await saveProfile({ username, secretKey: remember ? sk : undefined, ...(useRecovery ? {} : { factor }) });
       await rememberSession({ sid: r.sid, share: r.unlockShare, encKey, wrappedVaultKey: r.vault.wrappedVaultKey });
       setPw('');
       onUnlocked({ accessToken: r.accessToken, sid: r.sid, revealUntil: r.revealUntil, key, wrappedVaultKey: r.vault.wrappedVaultKey, kdf: r.vault.kdf, usedRecovery: r.usedRecovery, recoveryCodesLeft: r.recoveryCodesLeft });
@@ -90,11 +92,32 @@ export default function Login({ appName, device, reason, onUnlocked }) {
           <PasswordInput value={pw} onChange={setPw} autoFocus autoComplete="current-password" name="password" />
         </Field>
         {!profile?.secretKey ? (
-          <Field label="Secret Key" hint="From your Emergency Kit (VK1-...)">
-            <input className="input mono" value={sk} onChange={(e) => setSk(e.target.value.toUpperCase())} spellCheck={false} autoComplete="off" />
-          </Field>
+          <>
+            <Field label="Secret Key" hint="From your Emergency Kit (VK1-...). Needed once per device.">
+              <input className="input mono" value={sk} onChange={(e) => setSk(e.target.value.toUpperCase())} spellCheck={false} autoComplete="off" />
+            </Field>
+            <label className="row small" style={{ gap: 8 }}>
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              <span>Remember the Secret Key on this device, so I only type it once (you still need the master password and 2FA)</span>
+            </label>
+          </>
         ) : (
-          <div className="muted small">Secret Key remembered on this device ({sk.slice(0, 10)}...)</div>
+          <div className="row small">
+            <span className="muted">Secret Key remembered on this device ({sk.slice(0, 10)}...)</span>
+            <span className="spacer" />
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={async () => {
+                await saveProfile({ secretKey: undefined });
+                setProfile({ ...profile, secretKey: undefined });
+                setSk('');
+                setRemember(false);
+              }}
+            >
+              Forget
+            </button>
+          </div>
         )}
         {factor === 'otp' && (
           <Field label="2FA code">
