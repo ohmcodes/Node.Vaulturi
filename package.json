@@ -25,6 +25,7 @@
     "desktop:dist": "npm run dist -w @vaulturi/desktop",
     "test": "npm test -w @vaulturi/crypto -w @vaulturi/shared -w @vaulturi/server",
     "backup": "node deploy/scripts/backup.js",
-    "setup-token": "node apps/server/bin/setup-token.js"
+    "setup-token": "node apps/server/bin/setup-token.js",
+    "factory-reset": "node apps/server/bin/factory-reset.js"
   }
 }

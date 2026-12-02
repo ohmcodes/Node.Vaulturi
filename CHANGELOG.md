@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Factory reset script: `docker compose run --rm vaulturi node apps/server/bin/factory-reset.js` (or `npm run factory-reset`) wipes the database and generated secrets so the next start is a brand-new deployment. Asks for a typed `RESET`; `--backup`, `--keep-secrets`, `--yes`.
 - Sign-in screen: "Remember the Secret Key on this device" (ticked by default) so a device asks for it only once, and a Forget button. Before, only the setup wizard could remember it, so other computers asked every time.
 - Passkeys (WebAuthn): use Windows Hello, Touch ID, a phone or a security key instead of the 2FA code at sign-in, when revealing secrets, and for the 2FA-only unlock after a refresh. The master password and Secret Key are still required to sign in, and the authenticator app keeps working. Manage them in Settings, Passkeys. Adding one needs a fresh 2FA code and warns your other devices; adding and removing are logged. New `/api/passkeys` routes, `POST /api/auth/passkey/options`, and `passkeys` / `webauthn_challenges` tables.
 - Password health (Tools, Password health): finds weak, reused, old and breached passwords. Passwords are decrypted and checked only in the browser. The optional breach check sends just the first 5 characters of each password's SHA-1 hash to Have I Been Pwned, through your server, batched, shuffled and mixed with decoys (`POST /api/vault/breach`, turn off with `BREACH_CHECK=false`). New `GET /api/vault/secrets` (step-up, audited as `health_check`).

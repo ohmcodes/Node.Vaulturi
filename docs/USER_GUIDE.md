@@ -310,6 +310,19 @@ No. Vaulturi is single-owner. Use Clip Relay only between your own devices.
 **Does it work with browser autofill?**
 No browser extension yet. Copy and paste, or use Clip Relay. An autofill extension is planned.
 
+**How do I wipe everything and start over?**
+Factory reset (start over like a brand-new deployment): stop the server, run the reset in a one-off container, start again.
+
+```
+docker compose down
+docker compose run --rm vaulturi node apps/server/bin/factory-reset.js --backup
+docker compose up -d
+docker compose exec vaulturi node apps/server/bin/setup-token.js
+```
+
+It asks you to type `RESET`. It deletes the database (owner, items, devices, passkeys, sessions) and `secrets.env`, so the next start generates a new setup token and shows first-run setup. `--backup` first copies the encrypted database to `backups/pre-reset-<time>/` in the data volume, `--keep-secrets` keeps the same setup token and server keys, `--yes` skips the question. Without Docker: stop the server and run `npm run factory-reset`.
+Browsers and the desktop app keep their old device key and remembered Secret Key. They are harmless but stale: choose Forget on the sign-in screen, or clear the site data for the address.
+
 **Can I use passkeys?**
 Yes, in place of the 2FA code (see section 11). You still need your master password and Secret Key to sign in.
 
