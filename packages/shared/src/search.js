@@ -1,6 +1,8 @@
 // Client-side search over decrypted metadata. The server never sees titles, so search must run
 // on the device after unlock. Scoring: exact > prefix > word-prefix > substring > subsequence.
 
+import { itemGroups } from './categories.js';
+
 const FIELDS = [
   ['title', 10],
   ['username', 6],
@@ -46,7 +48,10 @@ export function searchItems(items, query = '', filters = {}) {
     for (const q of terms) {
       let best = 0;
       for (const [f, w] of FIELDS) best = Math.max(best, scoreText(m[f], q) * w);
-      for (const x of m.extraCategories || []) for (const [f, w] of FIELDS) best = Math.max(best, scoreText(m[`${x}.${f}`], q) * w);
+      for (const g of itemGroups(m)) {
+        best = Math.max(best, scoreText(g.label, q) * 4);
+        for (const [f, w] of FIELDS) best = Math.max(best, scoreText(m[`${g.key}.${f}`], q) * w);
+      }
       for (const tag of m.tags || []) best = Math.max(best, scoreText(tag, q) * 5);
       if (!best) { all = false; break; }
       total += best;

@@ -3,7 +3,7 @@
 // Breach check: SHA-1 each password here, send only the first 5 hex characters to our server
 // (batched POST, shuffled, with decoys), which asks Have I Been Pwned for all hashes with each prefix.
 import { decryptJSON, aad } from '@vaulturi/crypto';
-import { analyzePasswords, passwordFields } from '@vaulturi/shared';
+import { analyzePasswords, passwordFields, itemGroups } from '@vaulturi/shared';
 import { GET, POST } from './api.js';
 
 async function sha1Hex(text) {
@@ -72,7 +72,7 @@ export async function scanHealth({ items, vaultKey, customCategories, checkBreac
     } catch {
       continue;
     }
-    for (const f of passwordFields(it.meta.category, secret, customCategories, it.meta.extraCategories)) {
+    for (const f of passwordFields(it.meta.category, secret, customCategories, itemGroups(it.meta))) {
       entries.push({ itemId: s.id, title: it.meta.title, field: f.field, label: f.label, value: f.value, updatedAt: it.updatedAt });
     }
   }

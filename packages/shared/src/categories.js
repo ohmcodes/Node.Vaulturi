@@ -148,34 +148,59 @@ export function getCategory(id, customCategories = []) {
 }
 
 /**
- * The field groups of an item: its own category first, then any extra categories whose fields were
- * added to the same entry (e.g. a Tokens & JWT entry that also holds an API key). Extra fields are
- * stored under a prefixed key (`apikey.secret`) so they never collide with the primary category's.
- * An item with no extras behaves exactly as before.
- * @returns {Array<{ category:object, prefix:string, fields:Field[] }>} fields carry the stored (prefixed) key
+ * Extra field groups on an entry. Each group has a stable `key` (its field prefix), a `category`
+ * whose fields it holds, and an optional `label` ("RustDesk"). The same category can appear many
+ * times, and can repeat the entry's own category. Reads the current shape (`meta.groups`) and the
+ * earlier one (`meta.extraCategories`: category ids, key = category id).
+ * @returns {Array<{ key:string, category:string, label?:string }>}
  */
-export function fieldSections(categoryId, extraCategories = [], customCategories = []) {
-  const sections = [];
+export function itemGroups(source) {
+  const list = Array.isArray(source) ? source : source?.groups || source?.extraCategories || [];
+  const out = [];
+  const keys = new Set();
+  for (const g of list) {
+    const grp = typeof g === 'string' ? { key: g, category: g } : g;
+    if (!grp || typeof grp.category !== 'string' || !/^[a-z0-9_]{1,32}$/i.test(String(grp.key))) continue;
+    if (keys.has(grp.key) || out.length >= 20) continue;
+    keys.add(grp.key);
+    out.push({ key: String(grp.key), category: grp.category, ...(grp.label ? { label: String(grp.label).slice(0, 40) } : {}) });
+  }
+  return out;
+}
+
+/**
+ * The field groups of an item: its own category first (plain keys), then each extra group (keys
+ * prefixed `<group key>.`, e.g. `apikey.secret`), so fields from different groups never collide.
+ * A category can appear in several groups. An item with no groups behaves exactly as before.
+ * @returns {Array<{ category:object, prefix:string, label:string, group?:object, fields:Field[] }>}
+ */
+export function fieldSections(categoryId, groups = [], customCategories = []) {
   const primary = getCategory(categoryId, customCategories);
-  sections.push({ category: primary, prefix: '', fields: primary.fields });
-  const seen = new Set([categoryId]);
-  for (const id of extraCategories || []) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const cat = getCategory(id, customCategories);
-    if (cat.id !== id) continue; // unknown / deleted custom category: skip
-    sections.push({ category: cat, prefix: `${id}.`, fields: cat.fields.map((f) => ({ ...f, key: `${id}.${f.key}` })) });
+  const sections = [{ category: primary, prefix: '', label: primary.label, fields: primary.fields }];
+  for (const g of itemGroups(groups)) {
+    const cat = getCategory(g.category, customCategories);
+    if (cat.id !== g.category) continue; // unknown / deleted custom category: skip
+    sections.push({
+      category: cat,
+      prefix: `${g.key}.`,
+      label: g.label ? `${g.label} (${cat.label})` : cat.label,
+      group: g,
+      fields: cat.fields.map((f) => ({ ...f, key: `${g.key}.${f.key}` })),
+    });
   }
   return sections;
 }
 
 /** Split a flat form object into { meta, secret } according to the category schema. */
 export function splitFields(categoryId, values, customCategories = []) {
-  const extras = [...new Set(values.extraCategories || [])].filter((id) => id !== categoryId);
-  const sections = fieldSections(categoryId, extras, customCategories);
+  const sections = fieldSections(categoryId, values.groups ?? values.extraCategories ?? [], customCategories);
   const cat = { fields: sections.flatMap((s) => s.fields) };
   const meta = { category: categoryId, title: values.title || 'Untitled', tags: values.tags || [], favorite: !!values.favorite };
-  if (sections.length > 1) meta.extraCategories = sections.slice(1).map((s) => s.category.id);
+  if (sections.length > 1) {
+    meta.groups = sections.slice(1).map((s) => s.group);
+    // Category ids present on the entry besides its own: what the sidebar filter and counts use.
+    meta.extraCategories = [...new Set(meta.groups.map((g) => g.category))].filter((id) => id !== categoryId);
+  }
   const secret = { notes: values.notes || '' };
   for (const f of cat.fields) {
     const v = values[f.key];

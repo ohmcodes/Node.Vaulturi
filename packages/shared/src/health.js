@@ -9,9 +9,9 @@ export const HEALTH = { weakBits: 60, oldDays: 365 };
  * The password-type fields of a decrypted item, including those of extra categories on the entry.
  * @returns {Array<{ field:string, label:string, value:string }>}
  */
-export function passwordFields(categoryId, secret, customCategories = [], extraCategories = []) {
-  return fieldSections(categoryId, extraCategories, customCategories)
-    .flatMap((s) => s.fields.map((f) => ({ ...f, label: s.prefix ? `${s.category.label}: ${f.label}` : f.label })))
+export function passwordFields(categoryId, secret, customCategories = [], groups = []) {
+  return fieldSections(categoryId, groups, customCategories)
+    .flatMap((s) => s.fields.map((f) => ({ ...f, label: s.prefix ? `${s.label}: ${f.label}` : f.label })))
     .filter((f) => f.type === 'password' && typeof secret?.[f.key] === 'string' && secret[f.key].length > 0)
     .map((f) => ({ field: f.key, label: f.label, value: secret[f.key] }));
 }

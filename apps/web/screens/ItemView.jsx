@@ -2,7 +2,7 @@
 // (server releases the secret blob only inside a TOTP step-up window). Revealed values are dropped
 // from memory when the window closes.
 import { useEffect, useState } from 'react';
-import { getCategory, fieldSections, totpCode } from '@vaulturi/shared';
+import { getCategory, fieldSections, itemGroups, totpCode } from '@vaulturi/shared';
 import { useVault } from '../libs/vault.jsx';
 import { BackButton, Icon, useCountdown, downloadText } from './ui.jsx';
 
@@ -28,7 +28,7 @@ function TotpLive({ secret, onCopy }) {
 export default function ItemView({ item, onEdit, onClose }) {
   const v = useVault();
   const cat = getCategory(item.meta.category, v.settings.customCategories);
-  const sections = fieldSections(item.meta.category, item.meta.extraCategories, v.settings.customCategories);
+  const sections = fieldSections(item.meta.category, itemGroups(item.meta), v.settings.customCategories);
   const [secret, setSecret] = useState(null);
   const [shown, setShown] = useState({});
   const [busy, setBusy] = useState(false);
@@ -86,7 +86,8 @@ export default function ItemView({ item, onEdit, onClose }) {
 
   const rows = [];
   for (const s of sections) {
-  if (s.prefix) rows.push(<div key={`h-${s.category.id}`} className="k" style={{ gridColumn: '1 / -1', fontWeight: 600, marginTop: 8 }}>{s.category.label}</div>);
+  const headerAt = rows.length;
+  if (s.prefix) rows.push(<div key={`h-${s.prefix}`} className="k" style={{ gridColumn: '1 / -1', fontWeight: 600, marginTop: 8 }}>{s.label}</div>);
   for (const f of s.fields) {
     if (!f.secret) {
       if (m[f.key] == null || m[f.key] === '') continue;
@@ -128,6 +129,7 @@ export default function ItemView({ item, onEdit, onClose }) {
       );
     }
   }
+  if (s.prefix && rows.length === headerAt + 1) rows.pop(); // a group with nothing filled in shows no heading
   }
   for (const [i, cf] of (m.customFields || []).entries()) {
     rows.push(
@@ -166,7 +168,7 @@ export default function ItemView({ item, onEdit, onClose }) {
         <div className="avatar"><Icon name={cat.icon} /></div>
         <div style={{ minWidth: 0 }}>
           <h2 style={{ margin: 0, fontSize: 18 }}>{m.title}</h2>
-          <div className="muted small">{sections.map((s) => s.category.label).join(' + ')}</div>
+          <div className="muted small">{[...new Set(sections.map((s) => s.category.label))].join(' + ')}</div>
         </div>
         <span className="spacer" />
         <button className="btn sm" onClick={() => v.toggleFavorite(item)} title="Favorite">{m.favorite ? '★' : '☆'}</button>

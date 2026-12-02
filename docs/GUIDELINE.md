@@ -61,11 +61,13 @@ a purpose and a binding, `userVerification` stays `required`, never call `verify
 challenge from another purpose, and the options endpoint uses `requireAuth(ctx, { touch: false })`
 so it cannot keep quick unlock alive.
 
-### Why prefix extra-category field keys instead of merging them?
-Categories share key names (`username`, `password`, `url`, `secret`...). Merging would make two
-different passwords overwrite each other. Prefixing (`apikey.secret`) keeps every field distinct,
+### Why do field groups use their own key prefix instead of merging fields?
+Categories share key names (`username`, `password`, `url`, `secret`...), and one entry may hold the
+same category twice (RustDesk and AnyDesk). Merging would make two different passwords overwrite
+each other. A stable per-group key (`g3f9.password`, not a position, so removing a group never shifts
+another group's values) keeps every field distinct,
 leaves existing entries byte-for-byte unchanged, and needs no schema or server change. Always read
-fields through `fieldSections()`, never by iterating one category's `fields`.
+fields through `fieldSections()` / `itemGroups()`, never by iterating one category's `fields`.
 
 ### Why does the server proxy the breach check?
 Calling HIBP from the browser would mean opening the CSP's `connect-src` to a third-party host.
