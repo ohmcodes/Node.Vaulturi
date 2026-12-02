@@ -282,6 +282,8 @@ Deleted items go to **Trash**. You can restore an item from there or delete it p
 
 ## 16. Mobile app (experimental)
 
+To install on Android without the Play Store: copy `app-release.apk` (built with `deploy/scripts/build-android.ps1`, see the developer guide) to your phone, open it, and allow "install unknown apps" for your file manager when asked. The Windows installer is `Vaulturi Setup <version>.exe` from `npm run desktop:dist`; Windows SmartScreen warns because it is not code-signed (More info, Run anyway).
+
 The mobile app is code complete but has not yet been tested on a device, so treat it as a preview.
 
 - Enter your server's `https://` address, then enroll the device and approve it as in section 7.

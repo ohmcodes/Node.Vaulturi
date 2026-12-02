@@ -94,7 +94,8 @@ Status key: `[x]` done, `[ ]` planned or not yet done. Mobile items are marked "
 - [x] Lock after 30 seconds in the background (code complete, untested on device)
 - [ ] Item create and edit on mobile (phase 2)
 - [ ] Biometric quick unlock (phase 2)
-- [ ] Build and run as a development build on Android and iOS
+- [x] Android release APK builds (arm64, `deploy/scripts/build-android.ps1`; untested on a device)
+- [ ] iOS build and a run on a real Android device
 
 ## Server and operations
 
