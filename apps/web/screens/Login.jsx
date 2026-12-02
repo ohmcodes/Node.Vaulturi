@@ -96,9 +96,9 @@ export default function Login({ appName, device, reason, onUnlocked }) {
             <Field label="Secret Key" hint="From your Emergency Kit (VK1-...). Needed once per device.">
               <input className="input mono" value={sk} onChange={(e) => setSk(e.target.value.toUpperCase())} spellCheck={false} autoComplete="off" />
             </Field>
-            <label className="row small" style={{ gap: 8 }}>
+            <label className="check small">
               <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-              <span>Remember the Secret Key on this device, so I only type it once (you still need the master password and 2FA)</span>
+              Remember the Secret Key on this device, so I only type it once (you still need the master password and 2FA)
             </label>
           </>
         ) : (
