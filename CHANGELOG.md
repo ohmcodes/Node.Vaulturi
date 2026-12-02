@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Settings, About: shows the web client's build number (git commit), so you can tell which version a server is running. Docker images get it from the CI build (`GIT_SHA` build arg).
 - Field groups in one entry: in the item editor, "Add a group of fields" adds the fields of any category to the same entry, any number of times, including the entry's own category (RustDesk and AnyDesk groups in one Remote Access entry, a token plus an API key, a server plus its database login). Each group can be named, keeps its own secret fields (2FA to reveal), shows under its own heading, and has a Remove button. The entry keeps its main category and is also listed under every other category it holds. Search and Password health cover every group. Stored in the same encrypted meta/secret blobs (`meta.groups`, fields under `<group key>.<field>`), so no server or schema change; entries without groups are unchanged. The mobile app does not show the extra groups yet.
 - Recovery Codes category: store backup / recovery codes (paste or import the `.txt` file) and recovery keys for any service, including a place for Vaulturi's own codes. Codes are in the secret part, so they need a 2FA step-up to reveal.
 - Factory reset script: `docker compose run --rm vaulturi node apps/server/bin/factory-reset.js` (or `npm run factory-reset`) wipes the database and generated secrets so the next start is a brand-new deployment. Asks for a typed `RESET`; `--backup`, `--keep-secrets`, `--yes`.
