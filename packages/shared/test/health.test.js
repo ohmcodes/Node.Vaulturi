@@ -29,12 +29,13 @@ test('analyzePasswords flags weak, reused, old and breached without returning va
   assert.equal(analyzePasswords([]).score, 100);
 });
 
-import { splitFields, fieldSections, searchItems } from '../src/index.js';
+import { splitFields, fieldSections, searchItems, itemGroups } from '../src/index.js';
 
 test('one entry can hold fields from several categories, under prefixed keys', () => {
-  const values = { title: 'Stripe', category: 'token', token: 'jwt-abc', issuer: 'stripe', extraCategories: ['apikey', 'token', 'nope'], 'apikey.service': 'Stripe API', 'apikey.keyId': 'pk_1', 'apikey.secret': 'sk_live_x' };
+  const values = { title: 'Stripe', category: 'token', token: 'jwt-abc', issuer: 'stripe', groups: [{ key: 'apikey', category: 'apikey' }, { key: 'x', category: 'nope' }], 'apikey.service': 'Stripe API', 'apikey.keyId': 'pk_1', 'apikey.secret': 'sk_live_x' };
   const { meta, secret } = splitFields('token', values);
-  assert.deepEqual(meta.extraCategories, ['apikey'], 'primary and unknown ids are dropped');
+  assert.deepEqual(meta.groups, [{ key: 'apikey', category: 'apikey' }], 'unknown categories are dropped');
+  assert.deepEqual(meta.extraCategories, ['apikey']);
   assert.equal(meta.issuer, 'stripe');
   assert.equal(meta['apikey.service'], 'Stripe API');
   assert.equal(secret.token, 'jwt-abc');
@@ -42,18 +43,44 @@ test('one entry can hold fields from several categories, under prefixed keys', (
   assert.ok(meta.secretFields.includes('apikey.secret') && meta.secretFields.includes('token'));
   assert.ok(!('apikey.secret' in meta));
 
-  // an entry without extras is stored exactly as before
-  assert.equal(splitFields('token', { title: 'x', token: 't' }).meta.extraCategories, undefined);
-  assert.deepEqual(fieldSections('token', ['apikey']).map((s) => s.prefix), ['', 'apikey.']);
+  // an entry without groups is stored exactly as before
+  const plain = splitFields('token', { title: 'x', token: 't' }).meta;
+  assert.equal(plain.groups, undefined);
+  assert.equal(plain.extraCategories, undefined);
+  assert.deepEqual(fieldSections('token', ['apikey']).map((s) => s.prefix), ['', 'apikey.'], 'earlier extraCategories shape still reads');
+});
+
+test('the same category can repeat in one entry (RustDesk and AnyDesk), each group keeps its own fields', () => {
+  const values = {
+    title: 'Office PC', category: 'remote', remoteId: '111', password: 'p-main', app: 'RustDesk',
+    groups: [{ key: 'g1', category: 'remote', label: 'AnyDesk' }, { key: 'g2', category: 'remote', label: 'TeamViewer' }],
+    'g1.app': 'AnyDesk', 'g1.remoteId': '222', 'g1.password': 'p-any', 'g2.remoteId': '333',
+  };
+  const { meta, secret } = splitFields('remote', values);
+  assert.equal(meta.remoteId, '111');
+  assert.equal(meta['g1.remoteId'], '222');
+  assert.equal(meta['g2.remoteId'], '333');
+  assert.equal(secret.password, 'p-main');
+  assert.equal(secret['g1.password'], 'p-any');
+  assert.deepEqual(meta.extraCategories, [], 'same category as the entry adds nothing new to the sidebar');
+  const secs = fieldSections('remote', meta.groups);
+  assert.deepEqual(secs.map((s) => s.label), ['Remote Access', 'AnyDesk (Remote Access)', 'TeamViewer (Remote Access)']);
+  assert.deepEqual(itemGroups({ groups: [{ key: 'a', category: 'x' }, { key: 'a', category: 'y' }, { key: 'bad key!', category: 'z' }] }).map((g) => g.key), ['a'], 'duplicate and invalid keys are ignored');
+  // searchable by group name and by its fields
+  const items = [{ id: '1', meta }];
+  assert.equal(searchItems(items, 'anydesk').length, 1);
+  assert.equal(searchItems(items, '333').length, 0, 'remoteId is not a search field, only its label/host-like fields are');
+  // health sees every group's password
+  assert.deepEqual(passwordFields('remote', secret, [], meta.groups).map((f) => f.field), ['password', 'g1.password']);
 });
 
 test('extra categories are found by category filter, search and the health check', () => {
-  const { meta, secret } = splitFields('token', { title: 'Stripe', token: 't', extraCategories: ['apikey'], 'apikey.service': 'Billing', 'apikey.secret': 'short' });
+  const { meta, secret } = splitFields('token', { title: 'Stripe', token: 't', groups: [{ key: 'apikey', category: 'apikey' }], 'apikey.service': 'Billing', 'apikey.secret': 'short' });
   const items = [{ id: '1', meta }, { id: '2', meta: { title: 'Other', category: 'login', tags: [] } }];
   assert.deepEqual(searchItems(items, '', { category: 'apikey' }).map((i) => i.id), ['1'], 'listed under the added category too');
   assert.deepEqual(searchItems(items, '', { category: 'token' }).map((i) => i.id), ['1']);
   assert.deepEqual(searchItems(items, 'billing').map((i) => i.id), ['1'], 'extra fields are searchable');
-  const f = passwordFields('token', secret, [], ['apikey']);
+  const f = passwordFields('token', secret, [], meta.groups);
   assert.deepEqual(f.map((x) => x.field), ['apikey.secret']);
   assert.match(f[0].label, /API Keys & Secrets: Secret/);
 });

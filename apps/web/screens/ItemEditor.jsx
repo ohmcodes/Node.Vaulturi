@@ -1,7 +1,7 @@
 // Create / edit an item. Editing an existing item first reveals its secret part (needs step-up),
 // because both parts are re-encrypted on save.
 import { useEffect, useState } from 'react';
-import { CATEGORIES, getCategory, fieldSections, generatePassword } from '@vaulturi/shared';
+import { CATEGORIES, getCategory, fieldSections, itemGroups, generatePassword } from '@vaulturi/shared';
 import { useVault } from '../libs/vault.jsx';
 import { BackButton, Field, PasswordInput, StrengthMeter, errMsg, readTextFile } from './ui.jsx';
 
@@ -34,11 +34,18 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
   const cats = [...CATEGORIES, ...(v.settings.customCategories || []).map((c) => getCategory(c.id, v.settings.customCategories))];
   const cat = getCategory(values.category, v.settings.customCategories);
   const set = (k, val) => setValues((s) => ({ ...s, [k]: val }));
-  // The entry's own category plus any extra categories whose fields were added to it.
-  const sections = fieldSections(values.category, values.extraCategories || [], v.settings.customCategories);
-  const usedIds = new Set(sections.map((s) => s.category.id));
-  const addExtra = (id) => id && set('extraCategories', [...(values.extraCategories || []).filter((x) => x !== id), id]);
-  const removeExtra = (id) => set('extraCategories', (values.extraCategories || []).filter((x) => x !== id));
+  // The entry's own category plus extra field groups. Any category can be added, any number of times
+  // (two Remote Access groups, a Logins group on a Server entry...). Each group has a stable key.
+  const groups = values.groups ?? itemGroups(values);
+  const sections = fieldSections(values.category, groups, v.settings.customCategories);
+  const addGroup = (id) => {
+    if (!id) return;
+    let key;
+    do key = `g${Math.random().toString(36).slice(2, 6)}`; while (groups.some((g) => g.key === key));
+    set('groups', [...groups, { key, category: id, label: '' }]);
+  };
+  const removeGroup = (key) => set('groups', groups.filter((g) => g.key !== key));
+  const renameGroup = (key, label) => set('groups', groups.map((g) => (g.key === key ? { ...g, label } : g)));
 
   const pickCategory = (id) => {
     if (id === NEW_CATEGORY) return setNewCat({ label: '', base: CATEGORIES.some((c) => c.id === values.category) ? values.category : 'login' });
@@ -130,11 +137,12 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
         )}
 
         {sections.map((s) => (
-          <div key={s.category.id} className={s.prefix ? 'section stack' : 'stack'}>
+          <div key={s.prefix || 'main'} className={s.prefix ? 'section stack' : 'stack'}>
             {s.prefix && (
-              <div className="row">
-                <h3 style={{ margin: 0, flex: 1 }}>{s.category.label} fields</h3>
-                <button type="button" className="btn sm" onClick={() => removeExtra(s.category.id)} title="Remove these fields from this entry">Remove</button>
+              <div className="row wrap">
+                <input className="input" style={{ flex: 1, minWidth: 140 }} placeholder={`Group name, e.g. ${s.category.label}`} value={s.group.label || ''} maxLength={40} onChange={(e) => renameGroup(s.group.key, e.target.value)} />
+                <span className="muted small">{s.category.label} fields</span>
+                <button type="button" className="btn sm" onClick={() => removeGroup(s.group.key)} title="Remove this group from the entry">Remove</button>
               </div>
             )}
         {s.fields.map((f) => (
@@ -174,10 +182,10 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
           </div>
         ))}
 
-        <Field label="Add fields from another category" hint={`Keep one entry for everything about it (e.g. a token and an API key). It still shows up under each category you add. Saved as one ${cat.label} entry.`}>
-          <select className="select" value="" onChange={(e) => addExtra(e.target.value)}>
-            <option value="">+ Include another category's fields...</option>
-            {cats.filter((c) => !usedIds.has(c.id)).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+        <Field label="Add a group of fields" hint={`Keep everything about one thing in a single entry. Pick any category, including ${cat.label} again, and give the group a name (for example RustDesk and AnyDesk in one Remote Access entry). The entry is also listed under each category you add.`}>
+          <select className="select" value="" onChange={(e) => addGroup(e.target.value)}>
+            <option value="">+ Add fields from a category...</option>
+            {cats.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </Field>
 

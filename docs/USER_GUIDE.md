@@ -78,7 +78,13 @@ The main screen lists items, newest first, with their category icon, title and u
 | Recovery Codes | Service, account, website, recovery / backup codes (paste them or import the `.txt` file), recovery key |
 | Secure Notes | Free text |
 
-**One entry, several categories.** If one thing needs fields from more than one category (a token that also has an API key, a server that also has a database login), pick its main category, then use **Add fields from another category** in the editor. Each added category appears as its own group of fields, with a Remove button. The entry keeps its main category (shown first), is also listed under every category you added, and its extra fields are searchable. You can still create separate entries in each category instead; nothing forces you to combine them.
+**One entry, several groups of fields.** To keep everything about one thing in a single entry, use **Add a group of fields** in the editor and pick any category, even the entry's own. For example:
+
+- RustDesk and AnyDesk in one Remote Access entry: add a second Remote Access group, name it "AnyDesk", and fill in its own ID and passwords.
+- A token that also has an API key: a Tokens & JWT entry with an API Keys & Secrets group.
+- A server with its database login: a Servers entry with a Databases group.
+
+Each group has a name box, its own fields, its own secret fields (revealed with 2FA like any other), and a Remove button. The entry keeps its main category, is also listed under every other category it holds, and everything in it is searchable. Password health checks the passwords in every group. You can still make separate entries instead; nothing forces you to combine them. The mobile app shows the main category's fields only for now.
 
 You can also create custom categories. In the item editor, open the category menu and pick **+ New category...**, type a name, choose which built-in category's fields it uses, and click **Create**. The new item goes straight into it. Settings also lists your custom categories, where you can add or remove them.
 
