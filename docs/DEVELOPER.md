@@ -219,11 +219,11 @@ The desktop shell has these properties, which must stay true when you change it:
 - The app is locked on `lock-screen`, `suspend`, and restore after more than 10 minutes hidden.
 - The server URL must be `https://`, except plain `http://` for localhost.
 
-The electron-builder configuration in `apps/desktop/package.json` has no code-signing settings, so the installer is not signed yet.
+The electron-builder configuration in `apps/desktop/package.json` has no code-signing settings, so the installer is not signed yet (Windows SmartScreen will warn on first run). Electron must be pinned to an exact version (`electron` and `build.electronVersion`), because electron-builder cannot resolve a range in this workspace layout.
 
 ## 10. Mobile setup
 
-The mobile app (`apps/mobile`) is not part of the npm workspaces. It is written but not built or tested on a device.
+The mobile app (`apps/mobile`) is not part of the npm workspaces. An arm64 release APK builds, but the app has not been tested on a device.
 
 It needs a development build, not Expo Go, because it uses native modules (`react-native-argon2`, `react-native-quick-crypto`, `expo-secure-store`, `expo-screen-capture`).
 
@@ -236,6 +236,14 @@ npx expo run:android         # build and install the dev client on a connected d
 ```
 
 Then `npm start` (`expo start --dev-client`) for the Metro bundler.
+
+### Building an APK
+
+```powershell
+powershell -File deploy/scripts/build-android.ps1 -JavaHome C:\Java\jdk-17.0.21+9
+```
+
+It runs `expo prebuild --clean` and `gradlew assembleRelease` for arm64 (add `-AllAbis` for 32-bit and emulators) and prints the path: `apps/mobile/android/app/build/outputs/apk/release/app-release.apk`. Needs **JDK 17** (Gradle rejects Java 25, which Android Studio bundles) and the Android SDK; Gradle installs the CMake it needs. The APK is signed with the debug key: fine for installing on your own phone ("install unknown apps"), not for the Play Store. Notes: keep Expo package versions at the SDK's (`npx expo install --fix`, no `*` ranges: they pulled Expo 58 modules into an SDK 54 app), and `metro.config.js` maps `hash-wasm` to a stub because Hermes has no WebAssembly (the native Argon2 replaces it).
 
 The mobile app sends `x-vaulturi-client: mobile` on every request and uses `Argon2` from the native module via `setArgon2Impl` in `packages/crypto`. Native projects are generated and should not be committed. The `.gitignore` already excludes `apps/mobile/android/`, `apps/mobile/ios/` and `apps/mobile/.expo/`.
 

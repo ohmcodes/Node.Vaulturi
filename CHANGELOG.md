@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Packaging: Electron is pinned to an exact version (electron-builder could not resolve the range), and the mobile app's `*` Expo dependencies are pinned to the SDK 54 versions, `babel-preset-expo` is declared, and `hash-wasm` is stubbed for Hermes. Windows installer and Android APK now build (`deploy/scripts/build-android.ps1`).
 - Setup: the 2FA QR code now names the entry after the username you chose (it always said "owner"). The label is cosmetic; the codes were never affected.
 
 ### Added
