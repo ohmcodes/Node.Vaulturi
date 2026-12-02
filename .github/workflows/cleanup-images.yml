@@ -1,0 +1,48 @@
+name: Clean up old Docker images
+
+# Keeps the container registry tidy: every push to main publishes a new image (plus a tag per commit),
+# and old ones pile up under Packages. This job deletes versions older than 7 days but ALWAYS keeps the
+# 5 newest, so `latest` and the last few commits stay pullable. It understands multi-arch images (it does
+# not delete the per-platform parts of an image it keeps).
+#
+# Setup (once): create a classic personal access token with ONLY the `delete:packages` scope
+# (and `read:packages`), and save it in this repo as the secret GHCR_CLEANUP_TOKEN
+# (Settings, Secrets and variables, Actions). GitHub's built-in token cannot delete a personal
+# account's packages, so without that secret the job stops with a message and deletes nothing.
+#
+# Run it by hand first (Actions, Clean up old Docker images, Run workflow) with dry_run ticked: it
+# only lists what it WOULD delete. The weekly schedule really deletes.
+on:
+  schedule:
+    - cron: '17 3 * * 0' # Sundays 03:17 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list what would be deleted'
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the token secret
+        env:
+          T: ${{ secrets.GHCR_CLEANUP_TOKEN }}
+        run: |
+          if [ -z "$T" ]; then
+            echo "::error::Add a secret GHCR_CLEANUP_TOKEN (classic token with delete:packages). Nothing was deleted."
+            exit 1
+          fi
+
+      - uses: snok/container-retention-policy@v3.0.1
+        with:
+          account: user
+          token: ${{ secrets.GHCR_CLEANUP_TOKEN }}
+          image-names: vaulturi
+          cut-off: 7d
+          keep-n-most-recent: 5
+          tag-selection: both
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}

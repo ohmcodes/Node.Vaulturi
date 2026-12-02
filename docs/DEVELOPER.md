@@ -225,6 +225,12 @@ The desktop shell has these properties, which must stay true when you change it:
 
 The electron-builder configuration in `apps/desktop/package.json` has no code-signing settings, so the installer is not signed yet (Windows SmartScreen will warn on first run). Electron must be pinned to an exact version (`electron` and `build.electronVersion`), because electron-builder cannot resolve a range in this workspace layout.
 
+## 9b. The Docker image on GitHub (Packages)
+
+`.github/workflows/docker.yml` builds the server image on GitHub's runners on every push to `main` (and version tags) and publishes it to the GitHub Container Registry as `ghcr.io/ohmcodes/vaulturi`: that is what shows under the repository's **Packages**. It exists so `docker compose up` on a small server can **pull** a ready image instead of building it (building the web client needs a CPU with WebAssembly SIMD, which some NAS/VPS machines lack). Tags: `latest` (newest main), `sha-<commit>`, and `<version>` for tags like `v1.2.3`. The image contains no secrets.
+
+Old images pile up, so `.github/workflows/cleanup-images.yml` deletes versions older than 7 days weekly while always keeping the 5 newest. It needs a secret `GHCR_CLEANUP_TOKEN` (classic token with `delete:packages`); run it once manually with *dry run* ticked to see what it would delete.
+
 ## 10. Mobile setup
 
 The mobile app (`apps/mobile`) is not part of the npm workspaces. An arm64 release APK builds, but the app has not been tested on a device.
