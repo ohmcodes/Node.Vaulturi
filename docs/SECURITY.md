@@ -92,7 +92,7 @@ whoever reaches it first.
   `/api/auth`. The access token is kept in memory only, never in localStorage.
 * Apps: the refresh token lives in OS secure storage.
 * **Factory reset** (`bin/factory-reset.js`) is an operator action on the server's data directory: it needs shell access to the host or container, the server stopped, and a typed confirmation. It removes only the database files and `secrets.env`, and `--backup` keeps an encrypted copy. Browsers keep their stored device key; clear the site data there if a stale device causes confusion.
-* **Lock = sign out.** Unlocking again needs the master password + TOTP (or a passkey).
+* **Lock keeps the session; Sign out ends it.** Lock, idle and OS lock wipe the keys and data from memory and leave the session and the sealed quick-unlock record, so unlocking needs a valid TOTP (or passkey). Sign out, a revoked or rejected session, `QUICK_UNLOCK_IDLE_MINUTES` (default 720) without activity, or `QUICK_UNLOCK_MAX_HOURS` (default 168) since the full login require the master password again. Trade-off: while a device is only locked, someone with that device's storage and a valid TOTP could unlock without the master password; lower the two limits if that is too long for you.
 * **Passkeys (WebAuthn).** An alternative to the TOTP code, never to the master password. Each
   ceremony uses a server challenge that is single use, valid 2 minutes, and bound to its purpose
   (login: the device; step-up / quick unlock: the session). User verification is required, the
@@ -107,7 +107,8 @@ whoever reaches it first.
   URLs, so proxy logs never see them), shuffled and mixed with random decoys; the server forwards
   them with padding and logs nothing. Residual risk: a compromised server still sees 20 bits of
   SHA-1 per real password (not which item). `BREACH_CHECK=false` removes the outbound call.
-* **Quick unlock (web, page refresh only).** At login the server gives the web client a random
+* **Device permissions.** Each device has a role, `edit` or `view`, stored server-side and checked from the database on every write (not from the token, so a change applies at once). View-only devices get `403 read_only_device` on item writes, import, settings, master password / 2FA / recovery code / passkey changes and device approval, revocation and role changes. They can still read, reveal with a step-up, copy and relay clips. At least one device always keeps `edit`.
+* **Quick unlock (after a lock or refresh; web, desktop and mobile).** At login the server gives the web client a random
   32-byte share for that session (stored server-side encrypted with `SERVER_ENC_KEY`). The client
   encrypts the raw vault key under the share, then under a NON-EXTRACTABLE AES key it keeps in
   IndexedDB, and keeps the session id in `sessionStorage` (this tab only). After a refresh,
@@ -116,8 +117,8 @@ whoever reaches it first.
   Lock, idle timeout (tracked across refreshes), logout and revocation delete the browser record,
   and revoking the session wipes the share. A new tab needs the full login.
   The server enforces its own limits too, so editing browser storage does not extend them: the
-  share is refused and wiped after `QUICK_UNLOCK_IDLE_MINUTES` (15) without an authenticated
-  request (a closed tab makes none) and `QUICK_UNLOCK_MAX_HOURS` (12) after the full login.
+  share is refused and wiped after `QUICK_UNLOCK_IDLE_MINUTES` (720) without an authenticated
+  request and `QUICK_UNLOCK_MAX_HOURS` (168) after the full login.
   Trade-off: within those limits, someone with the computer's browser profile and your current
   TOTP could unlock without the master password (a restored browser session included). Auto-lock triggers after
   inactivity (default 5 min), when the OS locks or sleeps (desktop), or after 30 s in the

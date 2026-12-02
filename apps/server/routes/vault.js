@@ -1,5 +1,5 @@
 import express, { Router } from 'express';
-import { validate, clientIp, requireAuth, requireStepUp, limiter } from '../libs/middleware.js';
+import { validate, clientIp, requireAuth, requireStepUp, requireEdit, limiter } from '../libs/middleware.js';
 import { breachRanges } from '../functions/breach.js';
 import { rpFor } from '../functions/passkeys.js';
 import * as S from '../functions/schemas.js';
@@ -11,19 +11,20 @@ export default function vaultRoutes(ctx) {
   const r = Router();
   const auth = requireAuth(ctx);
   const stepUp = requireStepUp(ctx);
+  const edit = requireEdit(ctx);
 
   r.use(auth);
 
   // Encrypted settings blob (custom categories, client preferences).
   r.get('/settings', (_req, res) => res.json(Items.getSettings(ctx)));
-  r.put('/settings', validate(S.settings), (req, res) => res.json(Items.putSettings(ctx, req.body, req.auth)));
+  r.put('/settings', edit, validate(S.settings), (req, res) => res.json(Items.putSettings(ctx, req.body, req.auth)));
 
   // Encrypted backup / restore.
   r.get('/export', stepUp, (req, res) => {
     res.set('Cache-Control', 'no-store');
     res.json(Items.exportVault(ctx, req.auth, clientIp(req)));
   });
-  r.post('/import', express.json({ limit: '50mb' }), stepUp, validate(S.importItems), (req, res) => {
+  r.post('/import', edit, express.json({ limit: '50mb' }), stepUp, validate(S.importItems), (req, res) => {
     res.json(Items.importItems(ctx, req.body, req.auth, clientIp(req)));
   });
 
@@ -40,16 +41,16 @@ export default function vaultRoutes(ctx) {
 
   // Account
   r.get('/account', (req, res) => res.json(Account.accountInfo(ctx, req.auth, rpFor(ctx, req).rpID)));
-  r.post('/account/password', stepUp, validate(S.passwordChange), async (req, res) => {
+  r.post('/account/password', edit, stepUp, validate(S.passwordChange), async (req, res) => {
     res.json(await Account.changePassword(ctx, req.body, req.auth, clientIp(req)));
   });
-  r.post('/account/totp/begin', stepUp, (req, res) => res.json(Account.beginTotpReset(ctx, req.auth)));
+  r.post('/account/totp/begin', edit, stepUp, (req, res) => res.json(Account.beginTotpReset(ctx, req.auth)));
   // No step-up on confirm: the ticket is bound to this session and was issued under step-up, and
   // setting up a new authenticator may take longer than the reveal window.
-  r.post('/account/totp/confirm', validate(S.totpConfirm), (req, res) => {
+  r.post('/account/totp/confirm', edit, validate(S.totpConfirm), (req, res) => {
     res.json(Account.confirmTotpReset(ctx, req.body, req.auth, clientIp(req)));
   });
-  r.post('/account/recovery-codes', stepUp, (req, res) => res.json(Account.regenerateRecoveryCodes(ctx, req.auth, clientIp(req))));
+  r.post('/account/recovery-codes', edit, stepUp, (req, res) => res.json(Account.regenerateRecoveryCodes(ctx, req.auth, clientIp(req))));
 
   // Audit log
   r.get('/audit', (req, res) => res.json({ events: listAudit(ctx, { before: req.query.before, limit: req.query.limit }) }));

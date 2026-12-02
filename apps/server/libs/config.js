@@ -61,8 +61,8 @@ export function loadConfig(overrides = null) {
     revealWindowMs: int(env.REVEAL_WINDOW_MINUTES, 5) * 60_000,
     // Quick unlock (2FA only after a web refresh) stops working after this much inactivity on the
     // session, or this long after the full login, whichever comes first. Enforced by the server.
-    quickUnlockIdleMs: int(env.QUICK_UNLOCK_IDLE_MINUTES, 15) * 60_000,
-    quickUnlockMaxMs: int(env.QUICK_UNLOCK_MAX_HOURS, 12) * 3_600_000,
+    quickUnlockIdleMs: int(env.QUICK_UNLOCK_IDLE_MINUTES, 720) * 60_000,
+    quickUnlockMaxMs: int(env.QUICK_UNLOCK_MAX_HOURS, 168) * 3_600_000,
     // Password health: proxy Have I Been Pwned range lookups (only a 5-char SHA-1 prefix leaves).
     breachCheck: bool(env.BREACH_CHECK, true),
     accessTtlSec: int(env.ACCESS_TTL_MINUTES, 10) * 60,

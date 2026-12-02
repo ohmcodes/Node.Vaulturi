@@ -26,8 +26,8 @@ export default function Trash({ onBack }) {
               <b>{it.meta.title}</b>
               <div className="muted small">Deleted {new Date(it.deletedAt).toLocaleString()}</div>
             </div>
-            <button className="btn sm" onClick={async () => { await v.restoreItem(it.id); load(); }}>Restore</button>
-            <button
+            {v.canEdit && <button className="btn sm" onClick={async () => { await v.restoreItem(it.id); load(); }}>Restore</button>}
+            {v.canEdit && <button
               className="btn sm danger"
               onClick={async () => {
                 if (pendingPurge !== it.id) return setPendingPurge(it.id);
@@ -40,7 +40,7 @@ export default function Trash({ onBack }) {
               }}
             >
               {pendingPurge === it.id ? 'Click again to confirm' : 'Delete forever'}
-            </button>
+            </button>}
           </div>
         ))}
       </div>

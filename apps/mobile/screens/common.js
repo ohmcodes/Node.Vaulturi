@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View, ActivityIndicator } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View, ActivityIndicator } from 'react-native';
 
 export const C = {
   bg: '#0b1120', panel: '#111a2e', panel2: '#16213a', line: '#22304d', text: '#e5ecf6', muted: '#8ea0bf',
@@ -47,8 +47,36 @@ export function Field({ label, children }) {
   );
 }
 
+// A style passed in props is MERGED with the base look. (It used to replace it, which left the Secret
+// Key and 2FA fields with Android's default black text on the dark background.)
 export function Input(props) {
-  return <TextInput placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} style={[s.input, props.style]} {...props} />;
+  return (
+    <TextInput
+      placeholderTextColor={C.muted}
+      selectionColor={C.accent}
+      cursorColor={C.accent}
+      keyboardAppearance="dark"
+      autoCapitalize="none"
+      autoCorrect={false}
+      {...props}
+      style={[s.input, props.multiline && { minHeight: 90, textAlignVertical: 'top' }, props.style]}
+    />
+  );
+}
+
+export function Logo({ size = 28 }) {
+  return <Image source={require('../assets/icon.png')} style={{ width: size, height: size, borderRadius: size / 4 }} />;
+}
+
+/** Top bar: logo + name (or a title), optional back button, actions on the right. Sits below the status bar. */
+export function Header({ title, onBack, children }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: C.panel, borderBottomColor: C.line, borderBottomWidth: 1 }}>
+      {onBack ? <Btn small title="←" onPress={onBack} /> : <Logo />}
+      <Text style={[s.h1, { flex: 1, fontSize: 19 }]} numberOfLines={1}>{title}</Text>
+      {children}
+    </View>
+  );
 }
 
 export function OtpField({ value, onChange }) {

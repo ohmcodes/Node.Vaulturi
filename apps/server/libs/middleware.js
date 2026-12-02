@@ -95,6 +95,18 @@ export const requireAuth = (ctx, { touch = true } = {}) => async (req, _res, nex
   next();
 };
 
+/**
+ * Requires the calling device to have the 'edit' role. Read it from the database on every request
+ * (not from the token), so changing a device to view-only takes effect immediately.
+ * View-only devices can still read, reveal (with 2FA) and copy.
+ */
+export const requireEdit = (ctx) => (req, _res, next) => {
+  if (!req.auth) return next(unauthorized());
+  const d = ctx.db.prepare('SELECT role FROM devices WHERE id = ?').get(req.auth.deviceId);
+  if (d?.role === 'view') return next(forbidden('read_only_device', 'This device is view-only. Change it to "can edit" from a device that can edit.'));
+  next();
+};
+
 /** Requires a fresh TOTP step-up (reveal window) on the current session. */
 export const requireStepUp = (_ctx) => (req, _res, next) => {
   if (!req.auth) return next(unauthorized());

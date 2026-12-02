@@ -133,9 +133,9 @@ test('passkeys: the options call does not reset the quick unlock idle clock', as
   const { srv, owner, authn } = await withPasskey();
   advance(30_000);
   const web = await loginAs(srv, owner, owner.device, { otp: totpNow(owner.totpSecret, 0), client: 'web' });
-  advance(16 * 60_000);
+  advance(13 * 3_600_000);
   const opts = await post(srv.http, '/api/auth/passkey/options', {}, web.body.accessToken);
-  // access token may have expired after 16 min; refresh the way the web client does
+  // access token may have expired after 13 h; refresh the way the web client does
   let token = web.body.accessToken;
   if (opts.status === 401) {
     const rt = web.headers['set-cookie'].find((c) => c.startsWith(`vt_rt_${web.body.sid}=`)).split(';')[0];

@@ -161,6 +161,8 @@ Clip Relay requires that the other device is signed in and unlocked. Devices tha
 
 ## 6. Devices
 
+**Permissions.** Every approved device is either **can edit** or **view only**. A view-only device can read items, reveal secrets with 2FA, copy and use Clip Relay, but cannot add, change, delete or import anything, change settings, the master password, 2FA or passkeys, or approve and revoke devices. Pick the permission when you approve a new device (for example "view only" for a phone you only use to look things up), and change it later in the Devices list. Only a device that can edit may change permissions, and at least one device must always be able to edit.
+
 Every browser or app you sign in on is a device with its own key. Open **Devices** to see them.
 
 | Status | Meaning |
@@ -262,11 +264,11 @@ Vaulturi uses standard TOTP: SHA-1, 6 digits, 30-second period. Codes are accept
 
 ## 12. Locking and auto-lock
 
-- The vault locks after the idle time you set (default 5 minutes, in Settings, "Auto-lock after").
-- Clicking **Lock** signs you out. Unlocking requires a full sign-in.
-- The web app asks you to sign in again if your session has expired (about 10 minutes of access, renewed silently while you are active).
+- The vault locks after the idle time you set (default 5 minutes, in Settings, "Auto-lock after"). Any activity restarts the timer, including scrolling and typing.
+- **Lock** (button or Ctrl+L), the idle timeout, Windows locking, and the mobile app going to the background all lock the vault. **Unlocking again needs only your 2FA code** (or a passkey on the web).
+- **Sign out** (next to Lock) ends the session. The next sign-in needs your master password and 2FA (and the Secret Key if this device does not remember it). The same happens when the session was revoked from another device, or after 12 hours without any activity, or 7 days after the last full sign-in (both can be changed by the server's owner with `QUICK_UNLOCK_IDLE_MINUTES` and `QUICK_UNLOCK_MAX_HOURS`).
 - The desktop app also locks when Windows locks or sleeps, or when the window has been minimized for more than 10 minutes.
-- The mobile app locks after 30 seconds in the background.
+- The mobile app locks after 30 seconds in the background or after the auto-lock time without a touch.
 
 ## 13. Activity log
 
@@ -323,6 +325,9 @@ No browser extension yet. Copy and paste, or use Clip Relay. An autofill extensi
 
 **Which version is my server running?**
 Settings, About shows the build number. Compare it with the latest commit on GitHub. If it is older, the server has not pulled the newest image: run `docker compose pull` and `docker compose up -d`, then hard-refresh the page (Ctrl+F5).
+
+**Why does my phone only show items, and how do I let it edit?**
+It is set to *view only*. On a device that can edit, open Devices and change that phone to *Can edit* (2FA needed).
 
 **How do I wipe everything and start over?**
 Factory reset (start over like a brand-new deployment): stop the server, run the reset in a one-off container, start again.

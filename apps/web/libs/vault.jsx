@@ -162,14 +162,20 @@ export function VaultProvider({ children, onLocked }) {
   }, []);
 
   // ---------- lock / unlock ----------
+  // Soft lock (manual, idle, OS lock): drop the keys and data from memory but keep the session and the
+  // sealed quick-unlock record, so the next unlock needs only 2FA. Hard lock (sign out, session
+  // expired or revoked): end the session, the next unlock needs the master password + 2FA.
   const lock = useCallback(async (reason = 'manual') => {
     if (!vaultKey.current) return; // already locked (e.g. our own logout echoed back over the socket)
+    const soft = ['manual', 'idle', 'os_lock'].includes(reason);
     vaultKey.current = null;
-    await forgetSession(); // next unlock needs the master password again
     // Close the socket first so the server's "session revoked" echo doesn't trigger a second lock.
     socket.current?.close();
     socket.current = null;
-    await logoutSession();
+    if (!soft) {
+      await forgetSession();
+      await logoutSession();
+    }
     setSessionId(null);
     keyMaterial.current = null;
     tokenRef.current = null;
@@ -250,21 +256,23 @@ export function VaultProvider({ children, onLocked }) {
     const reset = () => {
       clearTimeout(timer);
       timer = setTimeout(() => lock('idle'), ms);
-      touch(ms); // a refresh after the idle limit still needs the master password
+      touch(); // keeps the quick-unlock idle clock moving too
     };
-    const events = ['mousemove', 'keydown', 'pointerdown', 'touchstart', 'scroll'];
-    events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
+    // Any activity restarts the timer. Capture phase, because scroll does not bubble: scrolling the
+    // item list or a detail pane (not the window) used to count as idle.
+    const events = ['mousemove', 'mousedown', 'keydown', 'pointerdown', 'touchstart', 'touchmove', 'wheel', 'scroll', 'focusin', 'input'];
+    events.forEach((e) => window.addEventListener(e, reset, { passive: true, capture: true }));
     const off = window.vaulturiDesktop?.onLockRequest?.(() => lock('os_lock'));
     reset();
     return () => {
       clearTimeout(timer);
-      events.forEach((e) => window.removeEventListener(e, reset));
+      events.forEach((e) => window.removeEventListener(e, reset, { capture: true }));
       off?.();
     };
   }, [unlocked, settings.autoLockMinutes, lock]);
 
   const value = useMemo(() => ({
-    unlocked, items, settings, revealUntil, account, toasts, incomingClip, pendingDevices, stepUpReq,
+    unlocked, canEdit: account?.role !== 'view', items, settings, revealUntil, account, toasts, incomingClip, pendingDevices, stepUpReq,
     unlock, lock, refreshItems, loadTrash, saveItem, toggleFavorite, trashItem, restoreItem, purgeItem, reveal,
     saveSettings, importPlainItems, submitStepUp, cancelStepUp, requestStepUp, hideSecrets, copy, sendClip,
     acceptClip, dismissClip: () => setIncomingClip(null), toast, setRevealUntil, setPendingDevices, reloadAccount,

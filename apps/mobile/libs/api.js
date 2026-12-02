@@ -58,3 +58,4 @@ export async function api(method, path, body, { retry = true } = {}) {
 export const GET = (p, o) => api('GET', p, undefined, o);
 export const POST = (p, b, o) => api('POST', p, b ?? {}, o);
 export const PUT = (p, b, o) => api('PUT', p, b, o);
+export const DEL = (p, o) => api('DELETE', p, undefined, o);

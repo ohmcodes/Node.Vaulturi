@@ -171,9 +171,9 @@ export default function ItemView({ item, onEdit, onClose }) {
           <div className="muted small">{[...new Set(sections.map((s) => s.category.label))].join(' + ')}</div>
         </div>
         <span className="spacer" />
-        <button className="btn sm" onClick={() => v.toggleFavorite(item)} title="Favorite">{m.favorite ? '★' : '☆'}</button>
-        <button className="btn sm" onClick={onEdit}>Edit</button>
-        <button className="btn sm danger" onClick={() => setConfirmDel(true)}>Delete</button>
+        {v.canEdit && <button className="btn sm" onClick={() => v.toggleFavorite(item)} title="Favorite">{m.favorite ? '★' : '☆'}</button>}
+        {v.canEdit && <button className="btn sm" onClick={onEdit}>Edit</button>}
+        {v.canEdit && <button className="btn sm danger" onClick={() => setConfirmDel(true)}>Delete</button>}
       </div>
       <div className="body stack">
         {!secret && !window_.active && (

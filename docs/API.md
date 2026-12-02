@@ -280,13 +280,20 @@ Response `200`:
 { "share": "base64url", "revealUntil": 1764200000000, "vault": { "wrappedVaultKey": "v1....", "kdf": { "salt": "...", "params": { } } } }
 ```
 
-2FA-only unlock of the **same** session after a web page refresh. The share was issued at login and is stored encrypted with `SERVER_ENC_KEY`. It is useless alone: the client sealed the vault key with it and a non-extractable browser key (`sealVaultKeyForQuickUnlock` in `@vaulturi/crypto`). Same TOTP, replay and lockout rules as step-up, and it opens a reveal window. Audited as `quick_unlock` / `quick_unlock_failed`. The server refuses (and wipes the share) before checking the code when the session had no authenticated request for `QUICK_UNLOCK_IDLE_MINUTES` or the share is older than `QUICK_UNLOCK_MAX_HOURS` (audited as `quick_unlock_expired`). Every authenticated request refreshes the idle clock. Errors: `401 bad_otp`, `401 quick_unlock_unavailable` (app session, revoked or expired: sign in with the master password), `423 locked`.
+2FA-only unlock of the **same** session after a lock or a page refresh (web, desktop and mobile). The share was issued at login and is stored encrypted with `SERVER_ENC_KEY`. It is useless alone: the client sealed the vault key with it and a non-extractable browser key (`sealVaultKeyForQuickUnlock` in `@vaulturi/crypto`). Same TOTP, replay and lockout rules as step-up, and it opens a reveal window. Audited as `quick_unlock` / `quick_unlock_failed`. The server refuses (and wipes the share) before checking the code when the session had no authenticated request for `QUICK_UNLOCK_IDLE_MINUTES` or the share is older than `QUICK_UNLOCK_MAX_HOURS` (audited as `quick_unlock_expired`). Every authenticated request refreshes the idle clock. Errors: `401 bad_otp`, `401 quick_unlock_unavailable` (revoked or expired: sign in with the master password), `423 locked`.
 
 ### `POST /api/auth/passkey/options`
 
 Auth required (does not count as activity for the quick unlock idle limit). Rate limited (own group).
 
 Response `200`: WebAuthn request options with a challenge bound to this session (2 minutes, single use), for `/step-up` and `/quick-unlock`. Errors: `404 no_passkeys`.
+
+### Device permissions
+
+Each device has `role`: `edit` (default) or `view`. A `view` device gets `403 read_only_device` on item create/update/delete/restore/purge, `PUT /api/vault/settings`, `POST /api/vault/import`, master password, TOTP and recovery-code changes, passkey add/remove, and device approve/revoke/rename/role. It can read, reveal (step-up), copy and relay clips. `GET /api/vault/account` returns the calling device's `role`, and `GET /api/devices` returns each device's.
+
+- `POST /api/devices/:deviceId/approve` takes an optional body `{ "role": "view" | "edit" }` (default `edit`); so does `approve-with-token`.
+- `PUT /api/devices/:deviceId/role` body `{ "role": "view" | "edit" }`. Needs a device that can edit and a step-up. `409 last_edit_device` if it would leave no editing device. Audited as `device_role_changed`.
 
 ### `POST /api/auth/step-down`
 

@@ -2,8 +2,9 @@
 import { useEffect, useState } from 'react';
 import { Platform, ScrollView, Text, View, Switch } from 'react-native';
 import { generateDeviceKeyPair, exportPublicJwk, deriveMasterKeys, unwrapVaultKey, signLogin } from '@vaulturi/crypto';
-import { POST, GET, setBaseUrl, setAccessToken } from '../libs/api';
+import { POST, GET, setBaseUrl, setAccessToken, refresh } from '../libs/api';
 import { saveServer, saveDevice, forgetDevice, getProfile, saveProfile, saveRefreshToken } from '../libs/storage';
+import { rememberQuick, openQuick, clearQuick } from '../libs/quick';
 import { s, Btn, Field, Input, OtpField, Busy, C } from './common';
 
 const subtle = () => globalThis.crypto.subtle;
@@ -109,6 +110,7 @@ export function LoginScreen({ device, reason, onUnlocked }) {
   const [pw, setPw] = useState('');
   const [sk, setSk] = useState('');
   const [rememberSk, setRememberSk] = useState(true);
+  const [remembered, setRemembered] = useState(false); // Secret Key already stored on this phone
   const [otp, setOtp] = useState('');
   const [err, setErr] = useState('');
   const [stage, setStage] = useState('');
@@ -117,7 +119,9 @@ export function LoginScreen({ device, reason, onUnlocked }) {
     getProfile().then((p) => {
       setUsername(p.username || '');
       setSk(p.secretKey || '');
+      setRemembered(!!p.secretKey);
     });
+    return () => { setPw(''); setSk(''); }; // nothing sensitive lingers in this screen's state
   }, []);
 
   const submit = async () => {
@@ -136,7 +140,8 @@ export function LoginScreen({ device, reason, onUnlocked }) {
       const key = await unwrapVaultKey(encKey, r.vault.wrappedVaultKey);
       setAccessToken(r.accessToken);
       await saveRefreshToken(r.refreshToken);
-      await saveProfile({ username, secretKey: rememberSk ? sk : undefined });
+      await saveProfile({ username, secretKey: remembered || rememberSk ? sk : undefined });
+      await rememberQuick({ sid: r.sid, share: r.unlockShare, encKey, wrappedVaultKey: r.vault.wrappedVaultKey }); // next unlock: 2FA only
       setPw('');
       onUnlocked({ key, revealUntil: r.revealUntil });
     } catch (e) {
@@ -150,18 +155,84 @@ export function LoginScreen({ device, reason, onUnlocked }) {
 
   return (
     <ScrollView contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
-      <Text style={s.h1}>Unlock vault</Text>
+      <Text style={s.h1}>Sign in</Text>
       {!!reason && <Text style={s.muted}>{reason}</Text>}
       <Field label="Username"><Input value={username} onChangeText={setUsername} textContentType="username" /></Field>
       <Field label="Master password"><Input value={pw} onChangeText={setPw} secureTextEntry textContentType="password" /></Field>
-      <Field label="Secret Key (VK1-...)"><Input value={sk} onChangeText={(t) => setSk(t.toUpperCase())} style={{ fontFamily: 'monospace' }} /></Field>
-      <View style={s.row}>
-        <Switch value={rememberSk} onValueChange={setRememberSk} />
-        <Text style={s.muted}>Remember Secret Key in this phone's secure storage</Text>
-      </View>
+      {remembered ? (
+        <View style={s.row}>
+          <Text style={[s.muted, { flex: 1 }]}>Secret Key remembered on this phone ({sk.slice(0, 10)}...)</Text>
+          <Btn small title="Forget" onPress={async () => { await saveProfile({ secretKey: undefined }); setSk(''); setRemembered(false); }} />
+        </View>
+      ) : (
+        <>
+          <Field label="Secret Key (VK1-...). Needed once per device."><Input value={sk} onChangeText={(t) => setSk(t.toUpperCase())} style={{ fontFamily: 'monospace' }} /></Field>
+          <View style={s.row}>
+            <Switch value={rememberSk} onValueChange={setRememberSk} />
+            <Text style={[s.muted, { flex: 1 }]}>Remember the Secret Key in this phone's secure storage, so I only type it once</Text>
+          </View>
+        </>
+      )}
       <Field label="2FA code"><OtpField value={otp} onChange={setOtp} /></Field>
       {!!err && <Text style={s.error}>{err}</Text>}
       {stage ? <Busy label={stage} /> : <Btn title="Unlock" primary onPress={submit} disabled={!pw || !sk || !username || otp.length !== 6} />}
+      <Text style={s.muted}>Device: {device.name}</Text>
+    </ScrollView>
+  );
+}
+
+/**
+ * After a lock: 2FA code only. The server releases this session's share for a valid code and the
+ * phone opens its sealed vault key. If the session ended or went idle too long, fall back to the full
+ * sign-in (master password + 2FA).
+ */
+export function QuickScreen({ device, reason, onUnlocked, onFullLogin }) {
+  const [otp, setOtp] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const fullLogin = async (msg) => {
+    await clearQuick().catch(() => {});
+    await saveRefreshToken(null);
+    setAccessToken(null);
+    onFullLogin(msg);
+  };
+
+  const submit = async (code) => {
+    if (busy || code.length !== 6) return;
+    setErr('');
+    setBusy(true);
+    try {
+      if (!(await refresh())) return await fullLogin('Your session ended. Sign in again.');
+      const r = await POST('/api/auth/quick-unlock', { otp: code }, { retry: false });
+      const key = await openQuick(r.share);
+      onUnlocked({ key, revealUntil: r.revealUntil });
+    } catch (e) {
+      if (['quick_unlock_unavailable', 'session_revoked', 'device_not_approved', 'invalid_token'].includes(e.code) || e.message === 'quick unlock data missing') {
+        await fullLogin('Sign in again with your master password.');
+      } else {
+        setErr(e.message);
+        setOtp('');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (otp.length === 6) submit(otp);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otp]);
+
+  return (
+    <ScrollView contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
+      <Text style={s.h1}>Locked</Text>
+      {!!reason && <Text style={s.muted}>{reason}</Text>}
+      <Text style={s.muted}>Enter your 2FA code to unlock. Your master password is only needed when you sign in on a new session.</Text>
+      <Field label="2FA code"><OtpField value={otp} onChange={setOtp} /></Field>
+      {!!err && <Text style={s.error}>{err}</Text>}
+      {busy ? <Busy label="Unlocking..." /> : <Btn title="Unlock" primary onPress={() => submit(otp)} disabled={otp.length !== 6} />}
+      <Btn title="Use master password instead" onPress={() => fullLogin('')} disabled={busy} />
       <Text style={s.muted}>Device: {device.name}</Text>
     </ScrollView>
   );

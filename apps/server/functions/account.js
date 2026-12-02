@@ -59,6 +59,7 @@ export function accountInfo(ctx, auth, rpID) {
     username: o.username,
     appName: ctx.cfg.appName,
     deviceId: auth.deviceId,
+    role: ctx.db.prepare('SELECT role FROM devices WHERE id = ?').get(auth.deviceId)?.role || 'edit',
     revealUntil: s?.step_up_until ?? 0,
     recoveryCodesLeft: remainingRecoveryCodes(ctx),
     revealWindowMs: ctx.cfg.revealWindowMs,
