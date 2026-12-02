@@ -7,12 +7,12 @@
 //   only after a valid TOTP (POST /api/auth/quick-unlock).
 // - Lock, idle timeout and sign-out delete both, so the next unlock needs the master password.
 import { generateLocalKey, sealVaultKeyForQuickUnlock, openQuickUnlock } from '@vaulturi/crypto';
-import { CLIENT_DEFAULTS } from '@vaulturi/shared';
 import { kvGet, kvSet, kvDel, kvKeys } from './deviceStore.js';
 
 const SS_KEY = 'vaulturi.session';
 const KV_PREFIX = 'qu:';
-const MAX_AGE_MS = 12 * 3_600_000; // matches the server's QUICK_UNLOCK_MAX_HOURS default
+const MAX_AGE_MS = 7 * 24 * 3_600_000; // matches the server's QUICK_UNLOCK_MAX_HOURS default
+const IDLE_MS = 12 * 3_600_000; // matches QUICK_UNLOCK_IDLE_MINUTES; the server is the real limit
 
 function readSS() {
   try {
@@ -42,7 +42,7 @@ export async function rememberSession({ sid, share, encKey, wrappedVaultKey }) {
     const localKey = await generateLocalKey();
     const sealed = await sealVaultKeyForQuickUnlock({ encKey, wrappedVaultKey, localKey, share, sid });
     await kvSet(KV_PREFIX + sid, { localKey, sealed, createdAt: Date.now() });
-    writeSS({ sid, lastActive: Date.now(), idleMs: CLIENT_DEFAULTS.autoLockMinutes * 60_000 });
+    writeSS({ sid, lastActive: Date.now(), idleMs: IDLE_MS });
   } catch {
     writeSS(null);
     await kvDel(KV_PREFIX + sid).catch(() => {});
@@ -51,13 +51,13 @@ export async function rememberSession({ sid, share, encKey, wrappedVaultKey }) {
 
 let lastWrite = 0;
 /** Record activity (throttled) so a refresh after the idle limit still needs the master password. */
-export function touch(idleMs) {
+export function touch() {
   const s = readSS();
   if (!s) return;
   const now = Date.now();
-  if (now - lastWrite < 10_000 && (!idleMs || idleMs === s.idleMs)) return;
+  if (now - lastWrite < 10_000) return;
   lastWrite = now;
-  writeSS({ ...s, lastActive: now, ...(idleMs ? { idleMs } : {}) });
+  writeSS({ ...s, lastActive: now, idleMs: IDLE_MS });
 }
 
 /**
@@ -67,7 +67,7 @@ export function touch(idleMs) {
 export async function pendingQuickUnlock() {
   const s = readSS();
   if (!s?.sid) return null;
-  if (Date.now() - (s.lastActive || 0) > (s.idleMs || CLIENT_DEFAULTS.autoLockMinutes * 60_000)) return { expiredSid: s.sid };
+  if (Date.now() - (s.lastActive || 0) > (s.idleMs || IDLE_MS)) return { expiredSid: s.sid };
   const rec = await kvGet(KV_PREFIX + s.sid).catch(() => null);
   return rec && Date.now() - (rec.createdAt || 0) < MAX_AGE_MS ? { sid: s.sid } : { expiredSid: s.sid };
 }

@@ -6,8 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Lock now needs only your 2FA code to unlock** (web, desktop and mobile). Lock, the idle timeout and the desktop's OS lock wipe the keys and data from memory but keep the session and the sealed quick-unlock record; the next unlock asks for the 2FA code (or a passkey). The master password (+ Secret Key, if not remembered) is needed when you sign in, after **Sign out**, when the session is rejected or revoked, or after the quick-unlock limits: `QUICK_UNLOCK_IDLE_MINUTES` now defaults to 720 (12 hours without activity) and `QUICK_UNLOCK_MAX_HOURS` to 168 (7 days). The server now issues the unlock share to the mobile app too. New **Sign out** button next to Lock.
+- The idle timer restarts on any activity (mouse, keys, touch, wheel, and scrolling inside panes, which used to count as idle).
+
+### Added (devices and mobile)
+
+- **Device permissions: can edit or view only.** Every approved device is either "can edit" (the old behaviour) or "view only" (read, reveal with 2FA, copy, clip relay; no adding, changing, deleting, importing, settings, password/2FA/passkey changes or device changes). Choose it when approving a device and change it any time in Devices (needs a device that can edit plus a 2FA step-up; the last editing device cannot be made view-only). Enforced by the server on every request (`403 read_only_device`), shown in the apps (edit buttons are hidden), logged as `device_role_changed`. New `devices.role` column, `PUT /api/devices/:id/role`, `role` on approve and on `/api/vault/account`.
+- **Mobile: add, edit and delete items** (same categories, field groups, tags, notes and favorites as the web editor), and 2FA-only unlock after a lock (sealed key in the Android Keystore / iOS Keychain).
+
 ### Fixed
 
+- Mobile: layout no longer sits under the status bar and notifications (safe-area header with the logo and the app name); the Secret Key, 2FA and password inputs are readable (a passed style used to replace the dark theme, leaving black text); the Secret Key field is no longer shown or kept in state once it is remembered; notes and custom fields are shown.
 - Packaging: Electron is pinned to an exact version (electron-builder could not resolve the range), and the mobile app's `*` Expo dependencies are pinned to the SDK 54 versions, `babel-preset-expo` is declared, and `hash-wasm` is stubbed for Hermes. Windows installer and Android APK now build (`deploy/scripts/build-android.ps1`).
 - Setup: the 2FA QR code now names the entry after the username you chose (it always said "owner"). The label is cosmetic; the codes were never affected.
 

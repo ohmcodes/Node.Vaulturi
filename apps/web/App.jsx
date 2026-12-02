@@ -53,8 +53,15 @@ function Router({ lockReason }) {
     boot();
   }, [boot]);
 
+  // Locked while using the app: 2FA only if the session is still good, otherwise the full login.
   useEffect(() => {
-    if (!v.unlocked && phase === 'vault') setPhase('login');
+    if (v.unlocked || phase !== 'vault') return;
+    pendingQuickUnlock().then((q) => {
+      if (q?.sid) {
+        setQuickSid(q.sid);
+        setPhase('quick');
+      } else setPhase('login');
+    });
   }, [v.unlocked, phase]);
 
   const onUnlocked = async (session) => {

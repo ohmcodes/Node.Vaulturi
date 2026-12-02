@@ -13,6 +13,7 @@ const view = (d, currentId) => ({
   name: d.name,
   platform: d.platform,
   status: d.status,
+  role: d.role || 'edit',
   fingerprint: d.fingerprint,
   createdAt: d.created_at,
   approvedAt: d.approved_at,
@@ -55,16 +56,29 @@ function get(ctx, id) {
   return d;
 }
 
-export function approveDevice(ctx, id, auth, ip) {
+export function approveDevice(ctx, id, auth, ip, role = 'edit') {
   const d = get(ctx, id);
   if (d.status !== 'pending') throw badRequest('not_pending', 'Only pending devices can be approved.');
-  ctx.db.prepare("UPDATE devices SET status = 'approved', approved_at = ? WHERE id = ?").run(Date.now(), id);
-  audit(ctx, 'device_approved', { deviceId: auth?.deviceId ?? null, ip, detail: { approved: id, name: d.name, via: auth ? 'trusted_device' : 'deployment_token' } });
-  return view({ ...d, status: 'approved' }, auth?.deviceId);
+  ctx.db.prepare("UPDATE devices SET status = 'approved', approved_at = ?, role = ? WHERE id = ?").run(Date.now(), role, id);
+  audit(ctx, 'device_approved', { deviceId: auth?.deviceId ?? null, ip, detail: { approved: id, name: d.name, role, via: auth ? 'trusted_device' : 'deployment_token' } });
+  return view({ ...d, status: 'approved', role }, auth?.deviceId);
+}
+
+/** Switch a device between 'view' (read, reveal, copy) and 'edit'. Never leaves zero editing devices. */
+export function setDeviceRole(ctx, id, role, auth, ip) {
+  const d = get(ctx, id);
+  if (d.status !== 'approved') throw badRequest('not_approved', 'Only approved devices have a permission.');
+  if (role === 'view') {
+    const others = ctx.db.prepare("SELECT COUNT(*) AS n FROM devices WHERE status = 'approved' AND role = 'edit' AND id <> ?").get(id).n;
+    if (!others) throw conflict('last_edit_device', 'At least one device must be able to edit.');
+  }
+  ctx.db.prepare('UPDATE devices SET role = ? WHERE id = ?').run(role, id);
+  audit(ctx, 'device_role_changed', { deviceId: auth.deviceId, ip, detail: { device: id, name: d.name, role } });
+  return view({ ...d, role }, auth.deviceId);
 }
 
 /** Recovery path when no trusted device is at hand: deployment token + current TOTP code. */
-export function approveWithToken(ctx, id, { deploymentToken, otp }, ip) {
+export function approveWithToken(ctx, id, { deploymentToken, otp, role = 'edit' }, ip) {
   const d = get(ctx, id);
   if (d.status !== 'pending') throw badRequest('not_pending', 'Only pending devices can be approved.');
   // A wrong deployment token is NOT counted against the owner lockout; otherwise anyone on the
@@ -80,7 +94,7 @@ export function approveWithToken(ctx, id, { deploymentToken, otp }, ip) {
     throw unauthorized('invalid_credentials');
   }
   resetFailures(ctx);
-  return approveDevice(ctx, id, null, ip);
+  return approveDevice(ctx, id, null, ip, role);
 }
 
 export function revokeDevice(ctx, id, auth, ip) {

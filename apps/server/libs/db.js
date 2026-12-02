@@ -100,6 +100,8 @@ const MIGRATIONS = [
     bind TEXT NOT NULL,
     expires_at INTEGER NOT NULL
   );`,
+  // v4: per-device permission. 'edit' (default, the old behaviour) or 'view' (read, reveal and copy only).
+  `ALTER TABLE devices ADD COLUMN role TEXT NOT NULL DEFAULT 'edit';`,
 ];
 
 /**

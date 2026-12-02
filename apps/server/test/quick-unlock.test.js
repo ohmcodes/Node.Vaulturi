@@ -1,5 +1,5 @@
 // 2FA-only unlock after a web page refresh: the server releases the session's share only after a
-// valid, non-replayed TOTP, never to app clients, and never after the session ends.
+// valid, non-replayed TOTP, and never after the session ends or goes idle.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateLocalKey, sealVaultKeyForQuickUnlock, openQuickUnlock } from '@vaulturi/crypto';
@@ -8,7 +8,7 @@ import { makeServer, setupOwner, loginAs, post, totpNow, advance, encryptJSON, d
 test('quick unlock: web login gets a share; TOTP releases it again; logout kills it', async () => {
   const srv = await makeServer();
   const owner = await setupOwner(srv);
-  assert.equal(owner.session.unlockShare, undefined, 'app clients never get a share');
+  assert.match(owner.session.unlockShare, /^[A-Za-z0-9_-]{43}$/, 'every client gets a share, including the mobile app');
 
   advance(30_000);
   const web = await loginAs(srv, owner, owner.device, { otp: totpNow(owner.totpSecret, 0), client: 'web' });
@@ -38,24 +38,18 @@ test('quick unlock: web login gets a share; TOTP releases it again; logout kills
   const actions = srv.ctx.db.prepare("SELECT event FROM audit WHERE event LIKE 'quick_unlock%' ORDER BY seq").all().map((r) => r.event);
   assert.deepEqual(actions, ['quick_unlock_failed', 'quick_unlock_failed', 'quick_unlock']);
 
-  // a session without a share (app) is refused
-  advance(30_000);
-  const app = await post(srv.http, '/api/auth/quick-unlock', { otp: totpNow(owner.totpSecret, 0) }, owner.session.accessToken);
-  assert.equal(app.status, 401);
-  assert.equal(app.body.error, 'quick_unlock_unavailable');
-
   // after logout the share is gone
   await post(srv.http, '/api/auth/logout', {}, accessToken);
   advance(30_000);
   const gone = await post(srv.http, '/api/auth/quick-unlock', { otp: totpNow(owner.totpSecret, 0) }, accessToken);
   assert.equal(gone.status, 401);
 
-  // server-side idle limit: no authenticated request for > QUICK_UNLOCK_IDLE_MINUTES (15) -> refused
+  // server-side idle limit: no authenticated request for > QUICK_UNLOCK_IDLE_MINUTES (720) -> refused
   // before the code is checked, and the share is wiped even if the browser storage was edited
   advance(30_000);
   const web2 = await loginAs(srv, owner, owner.device, { otp: totpNow(owner.totpSecret, 0), client: 'web' });
   assert.equal(web2.status, 200);
-  advance(16 * 60_000);
+  advance(13 * 3_600_000);
   const idle = await post(srv.http, '/api/auth/quick-unlock', { otp: totpNow(owner.totpSecret, 0) }, web2.body.accessToken);
   assert.equal(idle.status, 401);
   assert.equal(idle.body.error, 'quick_unlock_unavailable');

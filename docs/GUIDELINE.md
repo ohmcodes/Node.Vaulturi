@@ -69,6 +69,19 @@ another group's values) keeps every field distinct,
 leaves existing entries byte-for-byte unchanged, and needs no schema or server change. Always read
 fields through `fieldSections()` / `itemGroups()`, never by iterating one category's `fields`.
 
+### Why does Lock now keep the session?
+Lock used to be a full sign-out, which meant the master password on every unlock. That is the right
+default for a shared machine but a poor one for a phone or personal PC you lock all day. Quick unlock
+already gave us a way to open the vault key that needs both a server-held share (released only for a
+valid TOTP) and a key that never leaves the device, so Lock can reuse it. Hard lock paths (Sign out,
+revoked/rejected session, limits exceeded) still wipe the sealed record. Keep it that way: never keep
+the raw vault key or the share on disk in the clear, and wipe the record in every hard path.
+
+### Why are device roles enforced in `requireEdit` and not in the token?
+A role change must apply immediately, including to sessions that already exist. The middleware reads
+the role from the database on each write. A view-only device can still reveal secrets, because
+viewing is its purpose; the 2FA step-up still applies.
+
 ### Why does the server proxy the breach check?
 Calling HIBP from the browser would mean opening the CSP's `connect-src` to a third-party host.
 Proxying keeps the CSP closed, and the server learns nothing HIBP would not. Prefixes go in POST

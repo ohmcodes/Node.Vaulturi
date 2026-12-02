@@ -26,8 +26,8 @@ export default function authRoutes(ctx) {
       vault: out.vault,
       usedRecovery: out.usedRecovery,
       recoveryCodesLeft: out.recoveryCodesLeft,
-      // Web only: server half of the 2FA-only unlock after a page refresh.
-      ...(req.body.client === 'app' ? {} : { unlockShare: issueUnlockShare(ctx, out.session.sid) }),
+      // Server half of the 2FA-only unlock after a lock or refresh (web, desktop and the mobile app).
+      unlockShare: issueUnlockShare(ctx, out.session.sid),
     });
   });
 

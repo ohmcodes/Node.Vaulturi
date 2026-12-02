@@ -20,7 +20,7 @@ export default function setupRoutes(ctx) {
     sendSession(ctx, res, req.body.client, session, {
       deviceId,
       recoveryCodes,
-      ...(req.body.client === 'app' ? {} : { unlockShare: issueUnlockShare(ctx, session.sid) }),
+      unlockShare: issueUnlockShare(ctx, session.sid),
     });
   });
 

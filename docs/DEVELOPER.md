@@ -159,8 +159,8 @@ Configuration is read from environment variables, and from a `.env` file at the 
 | `REQUIRE_HTTPS` | `true` in production, else `false` | Reject non-HTTPS requests with 426 and send HSTS |
 | `ALLOWED_IPS` | empty (allow all) | Comma-separated IPs or CIDRs |
 | `REVEAL_WINDOW_MINUTES` | `5` | How long a 2FA step-up keeps secrets revealable |
-| `QUICK_UNLOCK_IDLE_MINUTES` | `15` | Server-side idle limit for the 2FA-only unlock after a web refresh (no authenticated request for this long: master password again) |
-| `QUICK_UNLOCK_MAX_HOURS` | `12` | Hard maximum age of a session's quick-unlock share after the full login |
+| `QUICK_UNLOCK_IDLE_MINUTES` | `720` | Server-side idle limit for the 2FA-only unlock after a lock or refresh (no authenticated request for this long: master password again) |
+| `QUICK_UNLOCK_MAX_HOURS` | `168` | Hard maximum age of a session's quick-unlock share after the full login |
 | `BREACH_CHECK` | `true` | Password health: proxy Have I Been Pwned range lookups. `false` disables it and all outbound requests |
 | `ACCESS_TTL_MINUTES` | `10` | Access token lifetime |
 | `REFRESH_TTL_DAYS` | `14` | Refresh token and session lifetime |

@@ -54,7 +54,7 @@ export default function Vault({ appName }) {
       } else if (mod && e.key.toLowerCase() === 'l') {
         e.preventDefault();
         v.lock('manual');
-      } else if (mod && e.altKey && e.key.toLowerCase() === 'n') {
+      } else if (mod && e.altKey && e.key.toLowerCase() === 'n' && v.canEdit) {
         e.preventDefault();
         setView('new');
       }
@@ -110,7 +110,8 @@ export default function Vault({ appName }) {
             <span className="muted small">🔒 Secrets hidden</span>
           )}
           <span className="spacer" />
-          <button className="btn sm" onClick={() => v.lock('manual')} title="Lock (Ctrl+L)">Lock</button>
+          <button className="btn sm" onClick={() => v.lock('manual')} title="Lock (Ctrl+L). Unlock again with your 2FA code only.">Lock</button>
+          <button className="btn sm" onClick={() => v.lock('signout')} title="Sign out. The next unlock needs your master password and 2FA.">Sign out</button>
         </div>
       </aside>
 
@@ -118,7 +119,7 @@ export default function Vault({ appName }) {
         <div className="top">
           <button className="btn mobile-only" onClick={() => setNavOpen((o) => !o)} aria-label="Menu">☰</button>
           <input ref={searchRef} className="input" placeholder="Search (Ctrl+K)" value={query} onChange={(e) => setQuery(e.target.value)} type="search" />
-          <button className="btn primary" onClick={() => { setView('new'); setSelected(null); }} title="New item (Ctrl+Alt+N)">+ New</button>
+          {v.canEdit && <button className="btn primary" onClick={() => { setView('new'); setSelected(null); }} title="New item (Ctrl+Alt+N)">+ New</button>}
         </div>
         <div className="items">
           {visible.length === 0 && <div className="empty">{v.items.length ? 'No matches.' : 'Your vault is empty. Add your first item.'}</div>}
@@ -139,7 +140,7 @@ export default function Vault({ appName }) {
 
       <main className="main">
         {view === 'item' && current && <ItemView key={current.id} item={current} onEdit={() => setView('edit')} onClose={() => setSelected(null)} />}
-        {view === 'item' && !current && <div className="empty">Select an item, or press <b>+ New</b>.</div>}
+        {view === 'item' && !current && <div className="empty">{v.canEdit ? <>Select an item, or press <b>+ New</b>.</> : 'Select an item. This device is view only.'}</div>}
         {view === 'new' && (
           <ItemEditor
             defaultCategory={filter.type === 'category' ? filter.id : 'login'}

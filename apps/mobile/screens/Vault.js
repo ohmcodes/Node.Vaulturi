@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { CATEGORIES, getCategory, fieldSections, itemGroups, searchItems, totpCode } from '@vaulturi/shared';
-import { s, C, Btn, Input } from './common';
+import { s, C, Btn, Input, Header } from './common';
 
 let clipTimer = null;
 export async function copySecret(text, seconds = 30) {
@@ -18,7 +18,7 @@ function subtitle(m) {
   return m.username || m.host || m.url || m.service || m.issuer || m.ssid || m.platform || '';
 }
 
-export function VaultList({ items, customCategories, onOpen, onLock, revealLeft, onHide }) {
+export function VaultList({ items, customCategories, onOpen }) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState(null);
   const visible = useMemo(() => searchItems(items, q, cat ? { category: cat } : {}), [items, q, cat]);
@@ -27,11 +27,6 @@ export function VaultList({ items, customCategories, onOpen, onLock, revealLeft,
   return (
     <View style={{ flex: 1 }}>
       <View style={[s.pad, { paddingBottom: 8 }]}>
-        <View style={s.row}>
-          <Text style={[s.h1, { flex: 1 }]}>Vault</Text>
-          {revealLeft > 0 && <Btn small title={`👁 ${Math.ceil(revealLeft / 1000)}s · Hide`} onPress={onHide} />}
-          <Btn small title="Lock" onPress={onLock} />
-        </View>
         <Input placeholder="Search" value={q} onChangeText={setQ} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           <Chip label="All" on={!cat} onPress={() => setCat(null)} />
@@ -83,7 +78,8 @@ function TotpRow({ secret, onCopy }) {
   );
 }
 
-export function ItemDetail({ item, customCategories, reveal, onBack, onCopied, sendClip, clipboardSeconds }) {
+export function ItemDetail({ item, customCategories, reveal, onBack, onCopied, sendClip, clipboardSeconds, canEdit, onEdit, onDelete }) {
+  const [confirmDel, setConfirmDel] = useState(false);
   const cat = getCategory(item.meta.category, customCategories);
   // The entry's own fields plus any extra field groups (same category twice, other categories...).
   const sections = fieldSections(item.meta.category, itemGroups(item.meta), customCategories);
@@ -109,11 +105,12 @@ export function ItemDetail({ item, customCategories, reveal, onBack, onCopied, s
   };
 
   return (
+    <View style={{ flex: 1 }}>
+    <Header title={m.title} onBack={onBack}>
+      {canEdit && <Btn small title="Edit" onPress={() => onEdit(secret)} />}
+      {canEdit && <Btn small danger title={confirmDel ? 'Tap to delete' : 'Delete'} onPress={() => (confirmDel ? onDelete() : setConfirmDel(true))} />}
+    </Header>
     <ScrollView contentContainerStyle={s.pad}>
-      <View style={s.row}>
-        <Btn small title="← Back" onPress={onBack} />
-      </View>
-      <Text style={s.h1}>{m.title}</Text>
       <Text style={s.muted}>{[...new Set(sections.map((x) => x.category.label))].join(' + ')}</Text>
       {!!err && <Text style={s.error}>{err}</Text>}
       {sections.map((sec) => (
@@ -154,14 +151,38 @@ export function ItemDetail({ item, customCategories, reveal, onBack, onCopied, s
       })}
         </View>
       ))}
-      {secret?.notes ? (
+      {(m.customFields || []).map((cf, i) => (
+        <View key={`cfm${i}`} style={s.card}>
+          <Text style={s.label}>{cf.label}</Text>
+          <Text style={s.mono} selectable>{cf.value}</Text>
+          <Btn small title="Copy" onPress={() => Clipboard.setStringAsync(String(cf.value))} />
+        </View>
+      ))}
+      {(secret ? (secret.customFields || []).length > 0 : (m.secretFields || []).includes('customFields')) ? (
         <View style={s.card}>
-          <Text style={s.label}>Notes</Text>
-          <Text style={s.mono}>{shown.notes ? secret.notes : '••••••'}</Text>
-          <Btn small title={shown.notes ? 'Hide' : 'Reveal'} onPress={() => setShown((x) => ({ ...x, notes: !x.notes }))} />
+          <Text style={s.label}>Custom secret fields 🔒</Text>
+          {secret ? (secret.customFields || []).map((cf, i) => (
+            <View key={i} style={{ gap: 4 }}>
+              <Text style={s.muted}>{cf.label}</Text>
+              <Text style={s.mono} selectable>{shown.customFields ? cf.value : '••••••••'}</Text>
+              <Btn small title="Copy" onPress={() => copy(cf.value, cf.label)} />
+            </View>
+          )) : <Btn small title="Show" onPress={load} />}
+          {secret ? <Btn small title={shown.customFields ? 'Hide' : 'Reveal'} onPress={() => setShown((x) => ({ ...x, customFields: !x.customFields }))} /> : null}
         </View>
       ) : null}
-      <Text style={s.muted}>Editing is available in the web and desktop apps (mobile is view + copy for now). Field groups added in the web app show here as separate sections.</Text>
+      {(secret ? !!secret.notes : (m.secretFields || []).includes('notes')) ? (
+        <View style={s.card}>
+          <Text style={s.label}>Notes 🔒</Text>
+          <Text style={s.mono} selectable>{secret && shown.notes ? secret.notes : '••••••••'}</Text>
+          <View style={s.row}>
+            <Btn small title={shown.notes ? 'Hide' : 'Reveal'} onPress={async () => { if (shown.notes) return setShown((x) => ({ ...x, notes: false })); if (await load()) setShown((x) => ({ ...x, notes: true })); }} />
+            <Btn small title="Copy" onPress={async () => { const sec = await load(); if (sec?.notes) copy(sec.notes, 'notes'); }} />
+          </View>
+        </View>
+      ) : null}
+      {!canEdit ? <Text style={s.muted}>This device is view only. A device that can edit can change that in Devices.</Text> : null}
     </ScrollView>
+    </View>
   );
 }

@@ -325,6 +325,22 @@ function About() {
 }
 
 export default function Settings({ onBack }) {
+  const v = useVault();
+  if (!v.canEdit) {
+    return (
+      <>
+        <div className="head"><BackButton onClick={onBack} /><h2 style={{ margin: 0, fontSize: 18 }}>Settings</h2></div>
+        <div className="body">
+          <div className="section">
+            <h3>View only</h3>
+            <p className="muted">This device can read, reveal (with 2FA) and copy, but not change anything. A device that can edit can change that in Devices.</p>
+          </div>
+          <About />
+          <ThisDevice />
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <div className="head"><BackButton onClick={onBack} /><h2 style={{ margin: 0, fontSize: 18 }}>Settings</h2></div>

@@ -24,5 +24,14 @@ export const forgetDevice = () => del('vt.device');
 export const getProfile = async () => (await getJson('vt.profile')) || {};
 export const saveProfile = async (p) => setJson('vt.profile', { ...(await getProfile()), ...p });
 
+/**
+ * 2FA-only unlock after a lock: { sid, sealed, local }. `sealed` is the vault key encrypted under the
+ * server's per-session share and under `local` (a random key that lives only here, in the keystore).
+ * Neither half opens it alone. Same design as the web client (packages/crypto quick unlock).
+ */
+export const getQuick = () => getJson('vt.quick');
+export const saveQuick = (q) => setJson('vt.quick', q);
+export const clearQuick = () => del('vt.quick');
+
 export const getRefreshToken = () => SecureStore.getItemAsync('vt.rt', OPTS);
 export const saveRefreshToken = (t) => (t ? SecureStore.setItemAsync('vt.rt', t, OPTS) : del('vt.rt'));
