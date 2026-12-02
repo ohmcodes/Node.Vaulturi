@@ -112,6 +112,18 @@ export const CATEGORIES = [
     ],
   },
   {
+    id: 'recovery',
+    label: 'Recovery Codes',
+    icon: 'lifebuoy',
+    fields: [
+      { key: 'service', label: 'Service / account it protects', type: 'text' },
+      { key: 'account', label: 'Account / email', type: 'text', copy: true },
+      { key: 'url', label: 'Website', type: 'url' },
+      { key: 'codes', label: 'Recovery / backup codes', type: 'codes', secret: true, copy: true },
+      { key: 'recoveryKey', label: 'Recovery key (disk encryption, Apple ID, ...)', type: 'textarea', secret: true, copy: true },
+    ],
+  },
+  {
     id: 'note',
     label: 'Secure Notes',
     icon: 'note',

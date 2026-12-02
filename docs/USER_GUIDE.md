@@ -75,6 +75,7 @@ The main screen lists items, newest first, with their category icon, title and u
 | Tokens & JWT | Issuer, expiry, scopes, token, refresh token |
 | Databases | Engine, host, port, database, user, password, connection string |
 | Wi-Fi | SSID, security type, password |
+| Recovery Codes | Service, account, website, recovery / backup codes (paste them or import the `.txt` file), recovery key |
 | Secure Notes | Free text |
 
 You can also create custom categories. In the item editor, open the category menu and pick **+ New category...**, type a name, choose which built-in category's fields it uses, and click **Create**. The new item goes straight into it. Settings also lists your custom categories, where you can add or remove them.
