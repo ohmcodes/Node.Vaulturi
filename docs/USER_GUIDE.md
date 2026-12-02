@@ -84,7 +84,7 @@ The main screen lists items, newest first, with their category icon, title and u
 - A token that also has an API key: a Tokens & JWT entry with an API Keys & Secrets group.
 - A server with its database login: a Servers entry with a Databases group.
 
-Each group has a name box, its own fields, its own secret fields (revealed with 2FA like any other), and a Remove button. The entry keeps its main category, is also listed under every other category it holds, and everything in it is searchable. Password health checks the passwords in every group. You can still make separate entries instead; nothing forces you to combine them. The mobile app shows the main category's fields only for now.
+Each group has a name box, its own fields, its own secret fields (revealed with 2FA like any other), and a Remove button. The entry keeps its main category, is also listed under every other category it holds, and everything in it is searchable. Password health checks the passwords in every group. You can still make separate entries instead; nothing forces you to combine them. The mobile app shows each group as its own section (view and copy only).
 
 You can also create custom categories. In the item editor, open the category menu and pick **+ New category...**, type a name, choose which built-in category's fields it uses, and click **Create**. The new item goes straight into it. Settings also lists your custom categories, where you can add or remove them.
 
