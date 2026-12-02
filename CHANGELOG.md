@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Setup: the 2FA QR code now names the entry after the username you chose (it always said "owner"). The label is cosmetic; the codes were never affected.
+
 ### Added
 
 - Recovery Codes category: store backup / recovery codes (paste or import the `.txt` file) and recovery keys for any service, including a place for Vaulturi's own codes. Codes are in the secret part, so they need a 2FA step-up to reveal.
