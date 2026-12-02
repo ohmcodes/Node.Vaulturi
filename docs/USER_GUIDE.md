@@ -42,7 +42,7 @@ The Secret Key is the second half of your encryption key. The server never has i
 
 ## 2. Signing in
 
-1. Enter your username and master password, the Secret Key if the app asks for it, and your current 2FA code.
+1. Enter your username and master password, the Secret Key if the app asks for it, and your current 2FA code. The Secret Key is asked once per device: leave **Remember the Secret Key on this device** ticked on the sign-in screen and it will not be asked again there. Untick it on a shared computer, or press **Forget** later.
 2. Each browser or app sign-in is bound to an approved device. If the device is new, see section 8, "Approving a new device."
 3. Signing in does not replay any past 2FA code. Each code works once.
 
