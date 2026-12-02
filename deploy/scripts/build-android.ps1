@@ -16,7 +16,7 @@ Set-Location $mobile
 if (-not (Test-Path node_modules)) { npm install --no-audit --no-fund }
 $env:CI = '1'
 npx expo prebuild --platform android --no-install --clean
-Set-Content -Path android\local.properties -Value ('sdk.dir=' + ($AndroidHome -replace '\', '/'))
+Set-Content -Path android\local.properties -Value ('sdk.dir=' + $AndroidHome.Replace('\', '/'))
 Set-Location android
 $abis = if ($AllAbis) { 'armeabi-v7a,arm64-v8a,x86,x86_64' } else { 'arm64-v8a' }
 .\gradlew.bat assembleRelease --no-daemon "-PreactNativeArchitectures=$abis"
