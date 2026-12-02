@@ -38,7 +38,7 @@ export function searchItems(items, query = '', filters = {}) {
   const out = [];
   for (const it of items) {
     const m = it.meta || {};
-    if (filters.category && m.category !== filters.category) continue;
+    if (filters.category && m.category !== filters.category && !(m.extraCategories || []).includes(filters.category)) continue;
     if (filters.tag && !(m.tags || []).includes(filters.tag)) continue;
     if (filters.favorites && !m.favorite) continue;
     let total = 0;
@@ -46,6 +46,7 @@ export function searchItems(items, query = '', filters = {}) {
     for (const q of terms) {
       let best = 0;
       for (const [f, w] of FIELDS) best = Math.max(best, scoreText(m[f], q) * w);
+      for (const x of m.extraCategories || []) for (const [f, w] of FIELDS) best = Math.max(best, scoreText(m[`${x}.${f}`], q) * w);
       for (const tag of m.tags || []) best = Math.max(best, scoreText(tag, q) * 5);
       if (!best) { all = false; break; }
       total += best;

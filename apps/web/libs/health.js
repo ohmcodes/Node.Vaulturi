@@ -72,7 +72,7 @@ export async function scanHealth({ items, vaultKey, customCategories, checkBreac
     } catch {
       continue;
     }
-    for (const f of passwordFields(it.meta.category, secret, customCategories)) {
+    for (const f of passwordFields(it.meta.category, secret, customCategories, it.meta.extraCategories)) {
       entries.push({ itemId: s.id, title: it.meta.title, field: f.field, label: f.label, value: f.value, updatedAt: it.updatedAt });
     }
   }

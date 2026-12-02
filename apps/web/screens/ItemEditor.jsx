@@ -1,7 +1,7 @@
 // Create / edit an item. Editing an existing item first reveals its secret part (needs step-up),
 // because both parts are re-encrypted on save.
 import { useEffect, useState } from 'react';
-import { CATEGORIES, getCategory, generatePassword } from '@vaulturi/shared';
+import { CATEGORIES, getCategory, fieldSections, generatePassword } from '@vaulturi/shared';
 import { useVault } from '../libs/vault.jsx';
 import { BackButton, Field, PasswordInput, StrengthMeter, errMsg, readTextFile } from './ui.jsx';
 
@@ -34,6 +34,11 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
   const cats = [...CATEGORIES, ...(v.settings.customCategories || []).map((c) => getCategory(c.id, v.settings.customCategories))];
   const cat = getCategory(values.category, v.settings.customCategories);
   const set = (k, val) => setValues((s) => ({ ...s, [k]: val }));
+  // The entry's own category plus any extra categories whose fields were added to it.
+  const sections = fieldSections(values.category, values.extraCategories || [], v.settings.customCategories);
+  const usedIds = new Set(sections.map((s) => s.category.id));
+  const addExtra = (id) => id && set('extraCategories', [...(values.extraCategories || []).filter((x) => x !== id), id]);
+  const removeExtra = (id) => set('extraCategories', (values.extraCategories || []).filter((x) => x !== id));
 
   const pickCategory = (id) => {
     if (id === NEW_CATEGORY) return setNewCat({ label: '', base: CATEGORIES.some((c) => c.id === values.category) ? values.category : 'login' });
@@ -124,7 +129,15 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
           </div>
         )}
 
-        {cat.fields.map((f) => (
+        {sections.map((s) => (
+          <div key={s.category.id} className={s.prefix ? 'section stack' : 'stack'}>
+            {s.prefix && (
+              <div className="row">
+                <h3 style={{ margin: 0, flex: 1 }}>{s.category.label} fields</h3>
+                <button type="button" className="btn sm" onClick={() => removeExtra(s.category.id)} title="Remove these fields from this entry">Remove</button>
+              </div>
+            )}
+        {s.fields.map((f) => (
           <Field key={f.key} label={`${f.label}${f.secret ? ' 🔒' : ''}`}>
             {f.type === 'textarea' ? (
               <textarea className="textarea" value={values[f.key] || ''} onChange={(e) => set(f.key, e.target.value)} spellCheck={false} />
@@ -158,6 +171,15 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
             )}
           </Field>
         ))}
+          </div>
+        ))}
+
+        <Field label="Add fields from another category" hint={`Keep one entry for everything about it (e.g. a token and an API key). It still shows up under each category you add. Saved as one ${cat.label} entry.`}>
+          <select className="select" value="" onChange={(e) => addExtra(e.target.value)}>
+            <option value="">+ Include another category's fields...</option>
+            {cats.filter((c) => !usedIds.has(c.id)).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </Field>
 
         <div className="section">
           <h3>Custom fields</h3>

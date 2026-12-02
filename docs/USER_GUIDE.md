@@ -78,6 +78,8 @@ The main screen lists items, newest first, with their category icon, title and u
 | Recovery Codes | Service, account, website, recovery / backup codes (paste them or import the `.txt` file), recovery key |
 | Secure Notes | Free text |
 
+**One entry, several categories.** If one thing needs fields from more than one category (a token that also has an API key, a server that also has a database login), pick its main category, then use **Add fields from another category** in the editor. Each added category appears as its own group of fields, with a Remove button. The entry keeps its main category (shown first), is also listed under every category you added, and its extra fields are searchable. You can still create separate entries in each category instead; nothing forces you to combine them.
+
 You can also create custom categories. In the item editor, open the category menu and pick **+ New category...**, type a name, choose which built-in category's fields it uses, and click **Create**. The new item goes straight into it. Settings also lists your custom categories, where you can add or remove them.
 
 **Backup codes:** Logins and Social Media items have a backup codes field. Paste the codes (one per line) or click **Import from file...** to read the `.txt` file the site gave you. The codes are encrypted like a password. When revealed, you can copy them or download them again as a `.txt` file.

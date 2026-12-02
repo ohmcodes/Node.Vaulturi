@@ -28,3 +28,32 @@ test('analyzePasswords flags weak, reused, old and breached without returning va
   assert.ok(!JSON.stringify(r).includes('password1') && !JSON.stringify(r).includes(strong), 'no values in the result');
   assert.equal(analyzePasswords([]).score, 100);
 });
+
+import { splitFields, fieldSections, searchItems } from '../src/index.js';
+
+test('one entry can hold fields from several categories, under prefixed keys', () => {
+  const values = { title: 'Stripe', category: 'token', token: 'jwt-abc', issuer: 'stripe', extraCategories: ['apikey', 'token', 'nope'], 'apikey.service': 'Stripe API', 'apikey.keyId': 'pk_1', 'apikey.secret': 'sk_live_x' };
+  const { meta, secret } = splitFields('token', values);
+  assert.deepEqual(meta.extraCategories, ['apikey'], 'primary and unknown ids are dropped');
+  assert.equal(meta.issuer, 'stripe');
+  assert.equal(meta['apikey.service'], 'Stripe API');
+  assert.equal(secret.token, 'jwt-abc');
+  assert.equal(secret['apikey.secret'], 'sk_live_x');
+  assert.ok(meta.secretFields.includes('apikey.secret') && meta.secretFields.includes('token'));
+  assert.ok(!('apikey.secret' in meta));
+
+  // an entry without extras is stored exactly as before
+  assert.equal(splitFields('token', { title: 'x', token: 't' }).meta.extraCategories, undefined);
+  assert.deepEqual(fieldSections('token', ['apikey']).map((s) => s.prefix), ['', 'apikey.']);
+});
+
+test('extra categories are found by category filter, search and the health check', () => {
+  const { meta, secret } = splitFields('token', { title: 'Stripe', token: 't', extraCategories: ['apikey'], 'apikey.service': 'Billing', 'apikey.secret': 'short' });
+  const items = [{ id: '1', meta }, { id: '2', meta: { title: 'Other', category: 'login', tags: [] } }];
+  assert.deepEqual(searchItems(items, '', { category: 'apikey' }).map((i) => i.id), ['1'], 'listed under the added category too');
+  assert.deepEqual(searchItems(items, '', { category: 'token' }).map((i) => i.id), ['1']);
+  assert.deepEqual(searchItems(items, 'billing').map((i) => i.id), ['1'], 'extra fields are searchable');
+  const f = passwordFields('token', secret, [], ['apikey']);
+  assert.deepEqual(f.map((x) => x.field), ['apikey.secret']);
+  assert.match(f[0].label, /API Keys & Secrets: Secret/);
+});

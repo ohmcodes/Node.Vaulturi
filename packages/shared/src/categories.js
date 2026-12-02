@@ -147,10 +147,35 @@ export function getCategory(id, customCategories = []) {
   return BY_ID.get('login');
 }
 
+/**
+ * The field groups of an item: its own category first, then any extra categories whose fields were
+ * added to the same entry (e.g. a Tokens & JWT entry that also holds an API key). Extra fields are
+ * stored under a prefixed key (`apikey.secret`) so they never collide with the primary category's.
+ * An item with no extras behaves exactly as before.
+ * @returns {Array<{ category:object, prefix:string, fields:Field[] }>} fields carry the stored (prefixed) key
+ */
+export function fieldSections(categoryId, extraCategories = [], customCategories = []) {
+  const sections = [];
+  const primary = getCategory(categoryId, customCategories);
+  sections.push({ category: primary, prefix: '', fields: primary.fields });
+  const seen = new Set([categoryId]);
+  for (const id of extraCategories || []) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const cat = getCategory(id, customCategories);
+    if (cat.id !== id) continue; // unknown / deleted custom category: skip
+    sections.push({ category: cat, prefix: `${id}.`, fields: cat.fields.map((f) => ({ ...f, key: `${id}.${f.key}` })) });
+  }
+  return sections;
+}
+
 /** Split a flat form object into { meta, secret } according to the category schema. */
 export function splitFields(categoryId, values, customCategories = []) {
-  const cat = getCategory(categoryId, customCategories);
+  const extras = [...new Set(values.extraCategories || [])].filter((id) => id !== categoryId);
+  const sections = fieldSections(categoryId, extras, customCategories);
+  const cat = { fields: sections.flatMap((s) => s.fields) };
   const meta = { category: categoryId, title: values.title || 'Untitled', tags: values.tags || [], favorite: !!values.favorite };
+  if (sections.length > 1) meta.extraCategories = sections.slice(1).map((s) => s.category.id);
   const secret = { notes: values.notes || '' };
   for (const f of cat.fields) {
     const v = values[f.key];

@@ -29,7 +29,7 @@ export default function Vault({ appName }) {
   const cats = useMemo(() => [...CATEGORIES, ...(v.settings.customCategories || []).map((c) => getCategory(c.id, v.settings.customCategories))], [v.settings.customCategories]);
   const counts = useMemo(() => {
     const m = {};
-    for (const it of v.items) m[it.meta.category] = (m[it.meta.category] || 0) + 1;
+    for (const it of v.items) for (const id of new Set([it.meta.category, ...(it.meta.extraCategories || [])])) m[id] = (m[id] || 0) + 1;
     return m;
   }, [v.items]);
   const tags = useMemo(() => collectTags(v.items), [v.items]);
