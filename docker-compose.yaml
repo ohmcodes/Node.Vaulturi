@@ -5,6 +5,9 @@
 # data volume. Get the one-time setup token with:
 #   docker compose exec vaulturi node apps/server/bin/setup-token.js
 #
+# Factory reset (wipe everything, like a new deployment):
+#   docker compose down && docker compose run --rm vaulturi node apps/server/bin/factory-reset.js --backup
+#
 # Browsers only allow the vault's encryption over HTTPS (or on localhost), so open it through your
 # own reverse proxy (Nginx Proxy Manager, Traefik, Caddy...) pointing at port 3016, or use the
 # bundled Caddy:  VAULT_DOMAIN=vault.example.com docker compose --profile caddy up -d

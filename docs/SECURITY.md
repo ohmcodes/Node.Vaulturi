@@ -91,6 +91,7 @@ whoever reaches it first.
 * Web: the refresh token lives in an `HttpOnly; SameSite=Strict; Secure` cookie scoped to
   `/api/auth`. The access token is kept in memory only, never in localStorage.
 * Apps: the refresh token lives in OS secure storage.
+* **Factory reset** (`bin/factory-reset.js`) is an operator action on the server's data directory: it needs shell access to the host or container, the server stopped, and a typed confirmation. It removes only the database files and `secrets.env`, and `--backup` keeps an encrypted copy. Browsers keep their stored device key; clear the site data there if a stale device causes confusion.
 * **Lock = sign out.** Unlocking again needs the master password + TOTP (or a passkey).
 * **Passkeys (WebAuthn).** An alternative to the TOTP code, never to the master password. Each
   ceremony uses a server challenge that is single use, valid 2 minutes, and bound to its purpose
