@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Recovery Codes category: store backup / recovery codes (paste or import the `.txt` file) and recovery keys for any service, including a place for Vaulturi's own codes. Codes are in the secret part, so they need a 2FA step-up to reveal.
 - Factory reset script: `docker compose run --rm vaulturi node apps/server/bin/factory-reset.js` (or `npm run factory-reset`) wipes the database and generated secrets so the next start is a brand-new deployment. Asks for a typed `RESET`; `--backup`, `--keep-secrets`, `--yes`.
 - Sign-in screen: "Remember the Secret Key on this device" (ticked by default) so a device asks for it only once, and a Forget button. Before, only the setup wizard could remember it, so other computers asked every time.
 - Passkeys (WebAuthn): use Windows Hello, Touch ID, a phone or a security key instead of the 2FA code at sign-in, when revealing secrets, and for the 2FA-only unlock after a refresh. The master password and Secret Key are still required to sign in, and the authenticator app keeps working. Manage them in Settings, Passkeys. Adding one needs a fresh 2FA code and warns your other devices; adding and removing are logged. New `/api/passkeys` routes, `POST /api/auth/passkey/options`, and `passkeys` / `webauthn_challenges` tables.

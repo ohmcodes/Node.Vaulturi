@@ -13,7 +13,7 @@ It stores passwords, API keys and secrets, JWT and other tokens, server IPs with
 - **2FA-gated secrets:** the list shows titles and usernames. Passwords and keys are released only inside a TOTP "reveal window" (default 5 minutes), and every reveal is audited.
 - **Device whitelist:** each device has its own ECDSA P-256 key. New devices wait for approval from a trusted device.
 - **Clip Relay:** send a value to your other online devices. It is end-to-end encrypted, relayed over WebSocket, and kept in server memory for 60 seconds only.
-- **Categories:** Logins, Social Media, Servers, API Keys and Secrets, Tokens and JWT, Databases, Wi-Fi, Secure Notes, plus custom categories.
+- **Categories:** Logins, Social Media, Servers, API Keys and Secrets, Tokens and JWT, Databases, Wi-Fi, Recovery Codes, Secure Notes, plus custom categories.
 - **Everyday tools:** tags, favorites, search (Ctrl+K), password and passphrase generator, live TOTP codes for stored 2FA secrets, trash with restore.
 - **Audit:** a hash-chained, append-only activity log that can be verified in the app.
 - **Portability:** encrypted backup export and restore, plus import from Bitwarden JSON/CSV and generic CSV.

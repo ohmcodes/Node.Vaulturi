@@ -177,5 +177,5 @@ export function downloadText(filename, text, type = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const ICONS = { key: '🔑', users: '👥', server: '🖥️', code: '🧩', ticket: '🎫', database: '🗄️', wifi: '📶', remote: '🖧', note: '📝', star: '⭐', all: '🗂️', trash: '🗑️', tag: '#' };
+const ICONS = { key: '🔑', users: '👥', server: '🖥️', code: '🧩', ticket: '🎫', database: '🗄️', wifi: '📶', lifebuoy: '🛟', remote: '🖧', note: '📝', star: '⭐', all: '🗂️', trash: '🗑️', tag: '#' };
 export const Icon = ({ name }) => <span aria-hidden="true">{ICONS[name] || '•'}</span>;
