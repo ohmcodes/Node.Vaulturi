@@ -16,6 +16,8 @@ COPY apps/desktop/package.json apps/desktop/
 RUN npm ci --workspace @vaulturi/web --workspace @vaulturi/server --include-workspace-root --ignore-scripts
 COPY packages packages
 COPY apps/web apps/web
+ARG GIT_SHA=unknown
+ENV GIT_SHA=$GIT_SHA
 RUN cd apps/web && node --wasm-simd-ssse3-codegen ../../node_modules/vite/bin/vite.js build
 
 # ---------- production dependencies only ----------

@@ -321,6 +321,9 @@ No. Vaulturi is single-owner. Use Clip Relay only between your own devices.
 **Does it work with browser autofill?**
 No browser extension yet. Copy and paste, or use Clip Relay. An autofill extension is planned.
 
+**Which version is my server running?**
+Settings, About shows the build number. Compare it with the latest commit on GitHub. If it is older, the server has not pulled the newest image: run `docker compose pull` and `docker compose up -d`, then hard-refresh the page (Ctrl+F5).
+
 **How do I wipe everything and start over?**
 Factory reset (start over like a brand-new deployment): stop the server, run the reset in a one-off container, start again.
 

@@ -316,6 +316,14 @@ function Passkeys() {
   );
 }
 
+function About() {
+  return (
+    <Section title="About">
+      <div className="muted small">{APP_NAME} web client, build <span className="mono">{__BUILD__}</span>. If this is older than the newest version on GitHub, your server has not pulled the latest image yet.</div>
+    </Section>
+  );
+}
+
 export default function Settings({ onBack }) {
   return (
     <>
@@ -327,6 +335,7 @@ export default function Settings({ onBack }) {
         <TwoFactor />
         <Passkeys />
         <Backup />
+        <About />
         <ThisDevice />
       </div>
     </>
