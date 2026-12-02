@@ -5,6 +5,7 @@ Status key: `[x]` done, `[ ]` planned or not yet done. Mobile items are marked "
 ## Vault and items
 
 - [x] Encrypted items with separate listable (meta) and secret parts
+- [x] Multi-category entries: one entry can carry the fields of several categories and is listed under each
 - [x] Categories: Logins, Social Media, Servers, Remote Access (RustDesk, AnyDesk, TeamViewer, RDP, VNC), API Keys and Secrets, Tokens and JWT, Databases, Wi-Fi, Recovery Codes, Secure Notes
 - [x] Custom categories built on the base categories, created in Settings or straight from the item editor
 - [x] Backup codes field (paste or import a .txt file; copy or download when revealed)

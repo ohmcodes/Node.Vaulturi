@@ -61,6 +61,12 @@ a purpose and a binding, `userVerification` stays `required`, never call `verify
 challenge from another purpose, and the options endpoint uses `requireAuth(ctx, { touch: false })`
 so it cannot keep quick unlock alive.
 
+### Why prefix extra-category field keys instead of merging them?
+Categories share key names (`username`, `password`, `url`, `secret`...). Merging would make two
+different passwords overwrite each other. Prefixing (`apikey.secret`) keeps every field distinct,
+leaves existing entries byte-for-byte unchanged, and needs no schema or server change. Always read
+fields through `fieldSections()`, never by iterating one category's `fields`.
+
 ### Why does the server proxy the breach check?
 Calling HIBP from the browser would mean opening the CSP's `connect-src` to a third-party host.
 Proxying keeps the CSP closed, and the server learns nothing HIBP would not. Prefixes go in POST

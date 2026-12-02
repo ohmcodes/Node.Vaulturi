@@ -113,6 +113,10 @@ Generators live in `packages/shared/src/generator.js`. Add a function that uses 
 
 Then add a test to `packages/shared/test/shared.test.js` if the field split logic changes, and note the change in CHANGELOG.md.
 
+### Multi-category entries
+
+An item has one primary `meta.category` and optionally `meta.extraCategories` (ids). `fieldSections()` in `packages/shared/src/categories.js` returns the primary fields unchanged and the extra categories' fields with a `<id>.` key prefix (`apikey.secret`), so keys never collide and each field keeps its `secret` flag (meta vs secret blob). `splitFields`, `searchItems` (category filter and search), `passwordFields` (health) and the web editor/view all go through it. Extra category ids that no longer exist (a deleted custom category) are skipped. The server never sees any of this: it is inside the encrypted blobs.
+
 ## 5. Adding an endpoint
 
 Follow the same chain as the existing routes.
