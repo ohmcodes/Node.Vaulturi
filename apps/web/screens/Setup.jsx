@@ -33,8 +33,15 @@ export default function Setup({ appName, onDone }) {
   const [codesSaved, setCodesSaved] = useState(false);
 
   useEffect(() => {
-    if (begin?.otpauthUri) QRCode.toDataURL(begin.otpauthUri, { margin: 1, width: 180 }).then(setQr);
-  }, [begin]);
+    if (!begin?.otpauthUri) return;
+    // The server issues the secret before you pick a username, so it labels the entry "owner".
+    // Put the chosen username in the label (the label is cosmetic: codes depend only on the secret).
+    const uri = new URL(begin.otpauthUri.replace('otpauth://totp/', 'https://x/'));
+    const issuer = uri.searchParams.get('issuer') || appName;
+    uri.pathname = `/${encodeURIComponent(`${issuer}:${username.trim() || 'owner'}`)}`;
+    const label = uri.href.replace('https://x/', 'otpauth://totp/');
+    QRCode.toDataURL(label, { margin: 1, width: 180 }).then(setQr);
+  }, [begin, username, appName]);
 
   const run = async (fn) => {
     setErr('');
