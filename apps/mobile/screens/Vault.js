@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { CATEGORIES, getCategory, searchItems, totpCode } from '@vaulturi/shared';
+import { CATEGORIES, getCategory, fieldSections, itemGroups, searchItems, totpCode } from '@vaulturi/shared';
 import { s, C, Btn, Input } from './common';
 
 let clipTimer = null;
@@ -22,7 +22,7 @@ export function VaultList({ items, customCategories, onOpen, onLock, revealLeft,
   const [q, setQ] = useState('');
   const [cat, setCat] = useState(null);
   const visible = useMemo(() => searchItems(items, q, cat ? { category: cat } : {}), [items, q, cat]);
-  const cats = CATEGORIES.filter((c) => items.some((i) => i.meta.category === c.id));
+  const cats = CATEGORIES.filter((c) => items.some((i) => i.meta.category === c.id || (i.meta.extraCategories || []).includes(c.id)));
 
   return (
     <View style={{ flex: 1 }}>
@@ -85,6 +85,8 @@ function TotpRow({ secret, onCopy }) {
 
 export function ItemDetail({ item, customCategories, reveal, onBack, onCopied, sendClip, clipboardSeconds }) {
   const cat = getCategory(item.meta.category, customCategories);
+  // The entry's own fields plus any extra field groups (same category twice, other categories...).
+  const sections = fieldSections(item.meta.category, itemGroups(item.meta), customCategories);
   const m = item.meta;
   const [secret, setSecret] = useState(null);
   const [shown, setShown] = useState({});
@@ -112,9 +114,12 @@ export function ItemDetail({ item, customCategories, reveal, onBack, onCopied, s
         <Btn small title="← Back" onPress={onBack} />
       </View>
       <Text style={s.h1}>{m.title}</Text>
-      <Text style={s.muted}>{cat.label}</Text>
+      <Text style={s.muted}>{[...new Set(sections.map((x) => x.category.label))].join(' + ')}</Text>
       {!!err && <Text style={s.error}>{err}</Text>}
-      {cat.fields.map((f) => {
+      {sections.map((sec) => (
+        <View key={sec.prefix || 'main'}>
+          {sec.prefix ? <Text style={[s.h1, { fontSize: 16, marginTop: 12 }]}>{sec.label}</Text> : null}
+      {sec.fields.map((f) => {
         if (!f.secret) {
           if (m[f.key] == null || m[f.key] === '') return null;
           return (
@@ -147,6 +152,8 @@ export function ItemDetail({ item, customCategories, reveal, onBack, onCopied, s
           </View>
         );
       })}
+        </View>
+      ))}
       {secret?.notes ? (
         <View style={s.card}>
           <Text style={s.label}>Notes</Text>
@@ -154,7 +161,7 @@ export function ItemDetail({ item, customCategories, reveal, onBack, onCopied, s
           <Btn small title={shown.notes ? 'Hide' : 'Reveal'} onPress={() => setShown((x) => ({ ...x, notes: !x.notes }))} />
         </View>
       ) : null}
-      <Text style={s.muted}>Editing is available in the web and desktop apps (mobile is view + copy for now).</Text>
+      <Text style={s.muted}>Editing is available in the web and desktop apps (mobile is view + copy for now). Field groups added in the web app show here as separate sections.</Text>
     </ScrollView>
   );
 }
