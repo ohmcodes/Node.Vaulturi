@@ -93,6 +93,17 @@ export async function lockoutLeft() {
   return Math.max(0, f.until - Date.now());
 }
 
+/** Open the offline copy with a vault key we already have (the fingerprint path). Same age check. */
+export async function unlockOfflineWithKey(key) {
+  const cache = await readCache();
+  if (!cache) throw new Error('There is no offline copy on this phone.');
+  if (!isFresh(cache, await getPrefs())) {
+    await wipeCache();
+    throw new Error('The offline copy expired. Connect to the internet and sign in to refresh it.');
+  }
+  return { key, cache };
+}
+
 /**
  * Derive the key offline. Throws on a wrong password / Secret Key; 10 wrong tries wipe the offline copy.
  * @returns {Promise<{ key: CryptoKey, cache: object }>}

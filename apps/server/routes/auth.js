@@ -5,6 +5,7 @@ import { prelogin, issueChallenge, login, stepUp, quickUnlock } from '../functio
 import { rotateRefresh, revokeSession, endStepUp, sessionIdForRefresh, issueUnlockShare, extendStepUp } from '../functions/sessions.js';
 import { audit } from '../functions/audit.js';
 import { rpFor, assertionOptions } from '../functions/passkeys.js';
+import { issueBiometricChallenge } from '../functions/biometric.js';
 import { unauthorized, notFound } from '../libs/errors.js';
 import { sendSession, refreshCookieName, cookieOptions } from './sessionResponse.js';
 
@@ -83,6 +84,9 @@ export default function authRoutes(ctx) {
     if (!options) throw notFound('no_passkeys');
     res.json(options);
   });
+
+  /** Phone: a fresh nonce to sign with the fingerprint-protected device key (only if a master allowed it). */
+  r.post('/biometric/challenge', optionsLimit, authNoTouch, (req, res) => res.json(issueBiometricChallenge(ctx, req.auth)));
 
   /** Web, after a page refresh: TOTP releases this session's quick-unlock share. */
   r.post('/quick-unlock', loginLimit, auth, validate(S.stepUp), async (req, res) => {

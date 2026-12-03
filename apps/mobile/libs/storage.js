@@ -40,5 +40,13 @@ export const saveOfflinePrefs = (p) => setJson('vt.offline.prefs', p);
 export const getOfflineFails = () => getJson('vt.offline.fails');
 export const saveOfflineFails = (f) => setJson('vt.offline.fails', f);
 
+/** Fingerprint preferences: { unlock, offline }. unlock = fingerprint instead of the 2FA code; offline = fingerprint opens the offline copy. */
+export const getBioPrefs = async () => ({ unlock: false, offline: false, ...((await getJson('vt.bio.prefs')) || {}) });
+export const saveBioPrefs = (p) => setJson('vt.bio.prefs', p);
+/** { sealed, at }: the vault key encrypted with a key that lives behind the fingerprint. */
+export const getBioSealed = () => getJson('vt.bio.sealed');
+export const saveBioSealed = (v) => setJson('vt.bio.sealed', v);
+export const clearBioSealed = () => del('vt.bio.sealed');
+
 export const getRefreshToken = () => SecureStore.getItemAsync('vt.rt', OPTS);
 export const saveRefreshToken = (t) => (t ? SecureStore.setItemAsync('vt.rt', t, OPTS) : del('vt.rt'));

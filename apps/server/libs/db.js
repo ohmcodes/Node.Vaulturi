@@ -109,6 +109,8 @@ const MIGRATIONS = [
    ALTER TABLE sessions ADD COLUMN step_up_since INTEGER;
    UPDATE devices SET role = 'master'
      WHERE id = (SELECT id FROM devices WHERE status = 'approved' AND role = 'edit' ORDER BY created_at ASC, rowid ASC LIMIT 1);`,
+  // v6: a master can allow a phone to use its fingerprint (a device-key signature) instead of a 2FA code.
+  `ALTER TABLE devices ADD COLUMN biometric INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 /**

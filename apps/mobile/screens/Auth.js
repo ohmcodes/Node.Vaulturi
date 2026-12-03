@@ -1,10 +1,12 @@
 // Server address -> device enrollment (pending approval) -> login.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, Text, View, Switch } from 'react-native';
 import { generateDeviceKeyPair, exportPublicJwk, deriveMasterKeys, unwrapVaultKey, signLogin } from '@vaulturi/crypto';
 import { POST, GET, setBaseUrl, setAccessToken, refresh, isNetworkError } from '../libs/api';
 import { saveServer, saveDevice, forgetDevice, getProfile, saveProfile, saveRefreshToken } from '../libs/storage';
 import { rememberQuick, openQuick, clearQuick } from '../libs/quick';
+import { getBioPrefs } from '../libs/storage';
+import { fingerprintAvailable, signWithFingerprint, sealForFingerprint } from '../libs/biometric';
 import { s, Btn, Field, Input, OtpField, Busy, C } from './common';
 
 const subtle = () => globalThis.crypto.subtle;
@@ -142,6 +144,9 @@ export function LoginScreen({ device, reason, onUnlocked, offlineReady, onOfflin
       await saveRefreshToken(r.refreshToken);
       await saveProfile({ username, secretKey: remembered || rememberSk ? sk : undefined });
       await rememberQuick({ sid: r.sid, share: r.unlockShare, encKey, wrappedVaultKey: r.vault.wrappedVaultKey }); // next unlock: 2FA only
+      // If the user chose fingerprint for the offline copy, seal the vault key behind the fingerprint now
+      // (only a full sign-in has the key material for it). Never blocks the sign-in.
+      if ((await getBioPrefs()).offline) await sealForFingerprint({ encKey, wrappedVaultKey: r.vault.wrappedVaultKey, deviceId: device.deviceId }).catch(() => {});
       setPw('');
       onUnlocked({ key, revealUntil: r.revealUntil, vault: r.vault });
     } catch (e) {
@@ -191,6 +196,8 @@ export function QuickScreen({ device, reason, onUnlocked, onFullLogin, offlineRe
   const [otp, setOtp] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [fp, setFp] = useState(false); // fingerprint unlock is switched on here and the phone can do it
+  const tried = useRef(false);
 
   const fullLogin = async (msg) => {
     await clearQuick().catch(() => {});
@@ -199,18 +206,21 @@ export function QuickScreen({ device, reason, onUnlocked, onFullLogin, offlineRe
     onFullLogin(msg);
   };
 
-  const submit = async (code) => {
-    if (busy || code.length !== 6) return;
+  // factor: () => Promise<body for POST /api/auth/quick-unlock>
+  const run = async (factor) => {
+    if (busy) return;
     setErr('');
     setBusy(true);
     try {
       if (!(await refresh())) return await fullLogin('Your session ended. Sign in again.');
-      const r = await POST('/api/auth/quick-unlock', { otp: code }, { retry: false });
+      const r = await POST('/api/auth/quick-unlock', await factor(), { retry: false });
       const key = await openQuick(r.share);
       onUnlocked({ key, revealUntil: r.revealUntil, vault: r.vault });
     } catch (e) {
-      if (['quick_unlock_unavailable', 'session_revoked', 'device_not_approved', 'invalid_token'].includes(e.code) || e.message === 'quick unlock data missing') {
+      if (['quick_unlock_unavailable', 'session_revoked', 'device_not_approved', 'invalid_token', 'device_locked'].includes(e.code) || e.message === 'quick unlock data missing') {
         await fullLogin('Sign in again with your master password.');
+      } else if (e.code === 'biometric_not_allowed') {
+        setErr('A master device has not allowed fingerprint unlock for this phone. Use your 2FA code.');
       } else {
         setErr(isNetworkError(e) ? 'No connection to your vault.' : e.message);
         setOtp('');
@@ -219,6 +229,22 @@ export function QuickScreen({ device, reason, onUnlocked, onFullLogin, offlineRe
       setBusy(false);
     }
   };
+
+  const submit = (code) => code.length === 6 && run(async () => ({ otp: code }));
+  const fingerprint = () => run(async () => {
+    const ch = await POST('/api/auth/biometric/challenge', {}, { retry: false });
+    return { biometric: { nonce: ch.nonce, signature: await signWithFingerprint(ch.nonce, device.deviceId) } };
+  });
+
+  useEffect(() => {
+    (async () => {
+      const [prefs, ok] = await Promise.all([getBioPrefs(), fingerprintAvailable()]);
+      const on = prefs.unlock && ok;
+      setFp(on);
+      if (on && !tried.current) { tried.current = true; fingerprint(); } // offer it straight away
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (otp.length === 6) submit(otp);
@@ -233,6 +259,7 @@ export function QuickScreen({ device, reason, onUnlocked, onFullLogin, offlineRe
       <Field label="2FA code"><OtpField value={otp} onChange={setOtp} /></Field>
       {!!err && <Text style={s.error}>{err}</Text>}
       {busy ? <Busy label="Unlocking..." /> : <Btn title="Unlock" primary onPress={() => submit(otp)} disabled={otp.length !== 6} />}
+      {fp && <Btn title="👆 Unlock with fingerprint" onPress={fingerprint} disabled={busy} />}
       {offlineReady && <Btn title="📴 No internet? Open the offline copy" onPress={onOffline} disabled={busy} />}
       <Btn title="Use master password instead" onPress={() => fullLogin('')} disabled={busy} />
       <Text style={s.muted}>Device: {device.name}</Text>

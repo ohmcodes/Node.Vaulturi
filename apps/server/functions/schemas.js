@@ -111,13 +111,18 @@ export const login = z
 
 export const refresh = z.object({ refreshToken: b64u(20, 128).optional(), sid: uuid.optional() });
 export const logout = refresh;
+export const biometricProof = z.object({
+  nonce: z.string().regex(/^bio\.[A-Za-z0-9_-]{20,128}$/, 'must be a biometric challenge'),
+  signature: b64u(64, 200),
+});
 export const stepUp = z
-  .object({ otp: otp.optional(), passkey: passkeyAssertion.optional() })
-  .refine(oneOf(['otp', 'passkey']), 'provide either otp or passkey');
+  .object({ otp: otp.optional(), passkey: passkeyAssertion.optional(), biometric: biometricProof.optional() })
+  .refine(oneOf(['otp', 'passkey', 'biometric']), 'provide one of otp, passkey or biometric');
 
 export const deviceStatus = z.object({ deviceId: uuid });
 export const deviceRename = z.object({ name: z.string().trim().min(1).max(64) });
 export const deviceRole = z.object({ role: z.enum(['view', 'edit', 'master']) });
+export const deviceBiometric = z.object({ enabled: z.boolean() });
 export const promoteSelf = z.object({ deploymentToken: z.string().min(16).max(256), otp });
 export const deviceApprove = z.object({ role: z.enum(['view', 'edit', 'master']).default('edit') });
 export const approveWithToken = z.object({ deploymentToken: z.string().min(16).max(256), otp, role: z.enum(['view', 'edit', 'master']).default('edit') });

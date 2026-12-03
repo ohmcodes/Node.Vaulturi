@@ -334,6 +334,14 @@ No browser extension yet. Copy and paste, or use Clip Relay. An autofill extensi
 **Which version is my server running?**
 Settings, About shows the build number. Compare it with the latest commit on GitHub. If it is older, the server has not pulled the newest image: run `docker compose pull` and `docker compose up -d`, then hard-refresh the page (Ctrl+F5).
 
+**Can I unlock the phone with my fingerprint?**
+Yes, in the phone's Settings, **Fingerprint**, with two separate switches:
+
+- **Use fingerprint instead of the 2FA code:** to unlock after Lock and to reveal secrets. A master must first allow it for that phone: on a master device open Devices and tick **Fingerprint unlock** on the phone's row (2FA needed). Until then the 2FA code is used. A new sign-in always needs the master password, Secret Key and 2FA.
+- **Use fingerprint to open the offline copy:** replaces typing the master password. Turn on Offline access first, then sign out and sign in once with your master password to finish.
+
+If you add or remove fingerprints in the phone's settings, Android may disable the stored key: the app then asks for the 2FA code or master password, and you can switch the option on again.
+
 **Which device is the master, and how do I become one?**
 Every device shows a label (Master, Editor or Viewer) in Devices and in Settings. If none of the devices you can use is a master, open Devices on the device you want and press **Make this device a master...**: it asks for your deployment token and a 2FA code. On the server you can also run `docker compose exec vaulturi node apps/server/bin/devices.js list` and then `... set <device name> master`.
 
