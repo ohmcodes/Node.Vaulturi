@@ -229,7 +229,7 @@ The electron-builder configuration in `apps/desktop/package.json` has no code-si
 
 `.github/workflows/docker.yml` builds the server image on GitHub's runners on every push to `main` (and version tags) and publishes it to the GitHub Container Registry as `ghcr.io/ohmcodes/vaulturi`: that is what shows under the repository's **Packages**. It exists so `docker compose up` on a small server can **pull** a ready image instead of building it (building the web client needs a CPU with WebAssembly SIMD, which some NAS/VPS machines lack). Tags: `latest` (newest main), `sha-<commit>`, and `<version>` for tags like `v1.2.3`. The image contains no secrets.
 
-Old images pile up, so `.github/workflows/cleanup-images.yml` deletes versions older than 7 days weekly while always keeping the 5 newest. It needs a secret `GHCR_CLEANUP_TOKEN` (classic token with `delete:packages`); run it once manually with *dry run* ticked to see what it would delete.
+Old images pile up, so `.github/workflows/cleanup-images.yml` deletes versions older than 7 days weekly while always keeping the 5 newest. It needs a secret `GHCR_CLEANUP_TOKEN` (classic token with `delete:packages`); run it once manually with *dry run* ticked to see what it would delete. By default it only removes versions older than 7 days; to clear a backlog at once, run it by hand with `cut_off` set to `1h`. Untagged entries are the per-platform parts of multi-arch images (and, before `provenance: false`, attestations): they are removed together with their image.
 
 ## 10. Mobile setup
 
