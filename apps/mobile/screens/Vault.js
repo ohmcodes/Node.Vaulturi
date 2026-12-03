@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { CATEGORIES, getCategory, fieldSections, itemGroups, searchItems, totpCode } from '@vaulturi/shared';
+import { CATEGORIES, CATEGORY_EMOJI, getCategory, fieldSections, itemGroups, searchItems, totpCode } from '@vaulturi/shared';
 import { s, C, Btn, Input, Header } from './common';
 
 let clipTimer = null;
@@ -40,9 +40,14 @@ export function VaultList({ items, customCategories, onOpen }) {
         renderItem={({ item }) => {
           const c = getCategory(item.meta.category, customCategories);
           return (
-            <Pressable onPress={() => onOpen(item)} style={({ pressed }) => ({ padding: 14, borderBottomColor: C.line, borderBottomWidth: 1, backgroundColor: pressed ? C.panel : 'transparent' })}>
-              <Text style={[s.text, { fontWeight: '600' }]}>{item.meta.favorite ? '⭐ ' : ''}{item.meta.title}</Text>
-              <Text style={s.muted} numberOfLines={1}>{subtitle(item.meta) || c.label}</Text>
+            <Pressable onPress={() => onOpen(item)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderBottomColor: C.line, borderBottomWidth: 1, backgroundColor: pressed ? C.panel : 'transparent' })}>
+              <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: C.panel2, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 19 }}>{CATEGORY_EMOJI[c.icon] || '🔑'}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.text, { fontWeight: '600' }]} numberOfLines={1}>{item.meta.favorite ? '⭐ ' : ''}{item.meta.title}</Text>
+                <Text style={s.muted} numberOfLines={1}>{subtitle(item.meta) || c.label}</Text>
+              </View>
             </Pressable>
           );
         }}

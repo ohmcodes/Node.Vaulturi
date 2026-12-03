@@ -326,14 +326,33 @@ function About() {
 
 export default function Settings({ onBack }) {
   const v = useVault();
+  if (!v.isMaster && v.canEdit) {
+    // Editors: preferences, categories and backup; security settings stay with the master devices.
+    return (
+      <>
+        <div className="head"><BackButton onClick={onBack} /><h2 style={{ margin: 0, fontSize: 18 }}>Settings</h2></div>
+        <div className="body">
+          <div className="section">
+            <h3>Can edit</h3>
+            <p className="muted">This device can change items and preferences. The master password, 2FA, passkeys and devices are managed from a master (key holder) device.</p>
+          </div>
+          <Preferences />
+          <CustomCategories />
+          <Backup />
+          <About />
+          <ThisDevice />
+        </div>
+      </>
+    );
+  }
   if (!v.canEdit) {
     return (
       <>
         <div className="head"><BackButton onClick={onBack} /><h2 style={{ margin: 0, fontSize: 18 }}>Settings</h2></div>
         <div className="body">
           <div className="section">
-            <h3>View only</h3>
-            <p className="muted">This device can read, reveal (with 2FA) and copy, but not change anything. A device that can edit can change that in Devices.</p>
+            <h3>Viewer</h3>
+            <p className="muted">This device can read, reveal (with 2FA) and copy, but not change anything. A master device can change that in Devices.</p>
           </div>
           <About />
           <ThisDevice />

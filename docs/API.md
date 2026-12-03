@@ -288,12 +288,18 @@ Auth required (does not count as activity for the quick unlock idle limit). Rate
 
 Response `200`: WebAuthn request options with a challenge bound to this session (2 minutes, single use), for `/step-up` and `/quick-unlock`. Errors: `404 no_passkeys`.
 
-### Device permissions
+### Device levels
 
-Each device has `role`: `edit` (default) or `view`. A `view` device gets `403 read_only_device` on item create/update/delete/restore/purge, `PUT /api/vault/settings`, `POST /api/vault/import`, master password, TOTP and recovery-code changes, passkey add/remove, and device approve/revoke/rename/role. It can read, reveal (step-up), copy and relay clips. `GET /api/vault/account` returns the calling device's `role`, and `GET /api/devices` returns each device's.
+Each device has `role`: `master` (key holder), `edit` (default for new devices) or `view`.
 
-- `POST /api/devices/:deviceId/approve` takes an optional body `{ "role": "view" | "edit" }` (default `edit`); so does `approve-with-token`.
-- `PUT /api/devices/:deviceId/role` body `{ "role": "view" | "edit" }`. Needs a device that can edit and a step-up. `409 last_edit_device` if it would leave no editing device. Audited as `device_role_changed`.
+- `view`: `403 read_only_device` on item create/update/delete/restore/purge, `PUT /api/vault/settings` and `POST /api/vault/import`. It can read, reveal (step-up), copy and relay clips.
+- `master` only (`403 master_only` for everyone else): master password, TOTP and recovery-code changes, passkey add/remove, and device approve, revoke, rename, role, lock and unlock.
+- The device set up first is a master. At least one unlocked master must remain (`409 last_master_device` on demote, lock or revoke). `GET /api/vault/account` returns the calling device's `role`, and `GET /api/devices` returns each device's.
+
+- `POST /api/devices/:deviceId/approve` takes an optional body `{ "role": "view" | "edit" }` (default `edit`); so does `approve-with-token` (levels `view`, `edit`, `master`).
+- `PUT /api/devices/:deviceId/role` body `{ "role": "view" | "edit" | "master" }`. Master + step-up. Audited as `device_role_changed`.
+- `POST /api/devices/:deviceId/lock` and `/unlock`. Master + step-up. Lock ends that device's sessions at once and makes `/api/auth/challenge` and login answer `403 device_locked` until unlocked. A device cannot lock itself. Audited as `device_locked` / `device_unlocked`. `GET /api/devices` includes `locked`.
+- `POST /api/auth/keepalive` (auth, no body): slides an OPEN reveal window forward to a full window from now, never past `REVEAL_MAX_MINUTES` after it opened, and never revives an ended one. Returns `{ "revealUntil": ms }` (`0` if there is no open window).
 
 ### `POST /api/auth/step-down`
 

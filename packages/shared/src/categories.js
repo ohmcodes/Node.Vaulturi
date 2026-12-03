@@ -7,6 +7,9 @@
 // A field's `secret: true` decides which part it lands in.
 // type 'codes' is a multi-line secret (2FA backup codes) that can also be filled from a .txt file.
 
+/** Emoji for the category `icon` names, for clients without an icon font (the phone). */
+export const CATEGORY_EMOJI = { key: '🔑', users: '👥', server: '🖥️', code: '🧩', ticket: '🎫', database: '🗄️', wifi: '📶', remote: '🖧', lifebuoy: '🛟', note: '📝' };
+
 /** @typedef {{ key:string, label:string, type:'text'|'password'|'url'|'textarea'|'codes'|'number'|'totp'|'email', secret?:boolean, copy?:boolean }} Field */
 
 /** @type {Array<{ id:string, label:string, icon:string, fields:Field[] }>} */

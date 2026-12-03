@@ -95,7 +95,10 @@ Status key: `[x]` done, `[ ]` planned or not yet done. Mobile items are marked "
 - [x] Lock after 30 seconds in the background (code complete, untested on device)
 - [x] Item create, edit and delete on mobile (code complete, untested on a device)
 - [x] 2FA-only unlock after Lock on web, desktop and mobile; Sign out requires the master password
-- [x] Device permissions: can edit or view only, enforced by the server
+- [x] Device levels: Master (key holder), Can edit, Viewer, enforced by the server; masters can lock, unlock, revoke and re-level other devices
+- [x] Reveal countdown slides with activity (capped)
+- [x] Mobile settings: server address, Secret Key holder mode
+- [ ] Offline read-only mode on the phone (see docs/GUIDELINE.md for the plan)
 - [ ] Biometric quick unlock (phase 2)
 - [x] Android release APK builds (arm64, `deploy/scripts/build-android.ps1`; untested on a device)
 - [ ] iOS build and a run on a real Android device

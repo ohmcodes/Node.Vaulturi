@@ -47,7 +47,7 @@ export async function api(method, path, body, { retry = true } = {}) {
   if (res.status === 401 && retry && accessToken && data?.error === 'invalid_token' && (await refresh())) {
     return api(method, path, body, { retry: false });
   }
-  if (res.status === 401 && accessToken && ['session_revoked', 'device_not_approved', 'invalid_token'].includes(data?.error)) handlers.unauthorized?.();
+  if (res.status === 401 && accessToken && ['session_revoked', 'device_not_approved', 'invalid_token', 'device_locked'].includes(data?.error)) handlers.unauthorized?.();
   if (res.status === 403 && data?.error === 'step_up_required' && retry && handlers.stepUp) {
     await handlers.stepUp();
     return api(method, path, body, { retry: false });

@@ -28,6 +28,8 @@ export function VaultProvider({ children, onLocked }) {
   const [incomingClip, setIncomingClip] = useState(null);
   const [account, setAccount] = useState(null);
   const [pendingDevices, setPendingDevices] = useState([]);
+  const revealRef = useRef(0); // latest reveal deadline, for the activity handler
+  const lastKeep = useRef(0);
 
   const toast = useCallback((text, kind = 'info', ms = 3500) => {
     const id = Math.random().toString(36).slice(2);
@@ -257,6 +259,13 @@ export function VaultProvider({ children, onLocked }) {
       clearTimeout(timer);
       timer = setTimeout(() => lock('idle'), ms);
       touch(); // keeps the quick-unlock idle clock moving too
+      // Activity also keeps an OPEN reveal window open (the countdown in the sidebar), server-side,
+      // at most every 20 s. An ended window is never revived: that needs the 2FA code again.
+      const t = Date.now();
+      if (revealRef.current > t && t - lastKeep.current > 20_000) {
+        lastKeep.current = t;
+        POST('/api/auth/keepalive').then((r) => setRevealUntil(r.revealUntil || 0)).catch(() => {});
+      }
     };
     // Any activity restarts the timer. Capture phase, because scroll does not bubble: scrolling the
     // item list or a detail pane (not the window) used to count as idle.
@@ -271,8 +280,10 @@ export function VaultProvider({ children, onLocked }) {
     };
   }, [unlocked, settings.autoLockMinutes, lock]);
 
+  revealRef.current = revealUntil;
+
   const value = useMemo(() => ({
-    unlocked, canEdit: account?.role !== 'view', items, settings, revealUntil, account, toasts, incomingClip, pendingDevices, stepUpReq,
+    unlocked, role: account?.role || 'edit', canEdit: account?.role !== 'view', isMaster: account?.role === 'master', items, settings, revealUntil, account, toasts, incomingClip, pendingDevices, stepUpReq,
     unlock, lock, refreshItems, loadTrash, saveItem, toggleFavorite, trashItem, restoreItem, purgeItem, reveal,
     saveSettings, importPlainItems, submitStepUp, cancelStepUp, requestStepUp, hideSecrets, copy, sendClip,
     acceptClip, dismissClip: () => setIncomingClip(null), toast, setRevealUntil, setPendingDevices, reloadAccount,

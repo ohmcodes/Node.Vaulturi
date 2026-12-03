@@ -161,7 +161,13 @@ Clip Relay requires that the other device is signed in and unlocked. Devices tha
 
 ## 6. Devices
 
-**Permissions.** Every approved device is either **can edit** or **view only**. A view-only device can read items, reveal secrets with 2FA, copy and use Clip Relay, but cannot add, change, delete or import anything, change settings, the master password, 2FA or passkeys, or approve and revoke devices. Pick the permission when you approve a new device (for example "view only" for a phone you only use to look things up), and change it later in the Devices list. Only a device that can edit may change permissions, and at least one device must always be able to edit.
+**Levels.** Every approved device has a level:
+
+- **Master (key holder):** everything. Only masters can approve, lock, unlock, revoke and re-level devices, and change the master password, 2FA, recovery codes and passkeys. Keep at least two, so losing one does not lock you out of managing devices.
+- **Can edit:** add, change and delete items, import, preferences and categories. Cannot touch security or devices.
+- **Viewer:** read items, reveal secrets with 2FA, copy and use Clip Relay. Nothing else.
+
+Choose the level when you approve a new device and change it later in the Devices list (masters only). The first device you set up is a master. **Lock** (in the Devices list) signs another device out immediately and stops it signing in until you press **Unlock**; nothing is deleted. **Revoke** removes a device completely.
 
 Every browser or app you sign in on is a device with its own key. Open **Devices** to see them.
 
@@ -268,7 +274,7 @@ Vaulturi uses standard TOTP: SHA-1, 6 digits, 30-second period. Codes are accept
 - **Lock** (button or Ctrl+L), the idle timeout, Windows locking, and the mobile app going to the background all lock the vault. **Unlocking again needs only your 2FA code** (or a passkey on the web).
 - **Sign out** (next to Lock) ends the session. The next sign-in needs your master password and 2FA (and the Secret Key if this device does not remember it). The same happens when the session was revoked from another device, or after 12 hours without any activity, or 7 days after the last full sign-in (both can be changed by the server's owner with `QUICK_UNLOCK_IDLE_MINUTES` and `QUICK_UNLOCK_MAX_HOURS`).
 - The desktop app also locks when Windows locks or sleeps, or when the window has been minimized for more than 10 minutes.
-- The mobile app locks after 30 seconds in the background or after the auto-lock time without a touch.
+- The mobile app locks after 30 seconds in the background or after the auto-lock time without a touch. The countdown for revealed secrets (sidebar on the computer, footer on the phone) restarts while you use the app, up to an hour after your last 2FA.
 
 ## 13. Activity log
 
@@ -291,6 +297,8 @@ Deleted items go to **Trash**. You can restore an item from there or delete it p
 - The app locks when Windows locks, when the PC sleeps, and after a long minimize.
 
 ## 16. Mobile app (experimental)
+
+The bar at the bottom shows the reveal countdown and has **Settings** (⚙), **Lock** and **Sign out**; **+ New** is at the top. The phone's back button goes back one screen. In **Settings** you can change the server address, switch **Secret Key holder** mode on (the phone remembers your Secret Key, so a full sign-in needs only the master password and 2FA) or off (you type it each time), and see this phone's level.
 
 To install on Android without the Play Store: copy `app-release.apk` (built with `deploy/scripts/build-android.ps1`, see the developer guide) to your phone, open it, and allow "install unknown apps" for your file manager when asked. The Windows installer is `Vaulturi Setup <version>.exe` from `npm run desktop:dist`; Windows SmartScreen warns because it is not code-signed (More info, Run anyway).
 
@@ -327,7 +335,7 @@ No browser extension yet. Copy and paste, or use Clip Relay. An autofill extensi
 Settings, About shows the build number. Compare it with the latest commit on GitHub. If it is older, the server has not pulled the newest image: run `docker compose pull` and `docker compose up -d`, then hard-refresh the page (Ctrl+F5).
 
 **Why does my phone only show items, and how do I let it edit?**
-It is set to *view only*. On a device that can edit, open Devices and change that phone to *Can edit* (2FA needed).
+It is a *Viewer*. On a master device, open Devices and change the phone to *Can edit* or *Master* (2FA needed).
 
 **How do I wipe everything and start over?**
 Factory reset (start over like a brand-new deployment): stop the server, run the reset in a one-off container, start again.

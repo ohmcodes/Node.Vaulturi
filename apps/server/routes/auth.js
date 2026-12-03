@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { validate, clientIp, limiter, requireAuth } from '../libs/middleware.js';
 import * as S from '../functions/schemas.js';
 import { prelogin, issueChallenge, login, stepUp, quickUnlock } from '../functions/auth.js';
-import { rotateRefresh, revokeSession, endStepUp, sessionIdForRefresh, issueUnlockShare } from '../functions/sessions.js';
+import { rotateRefresh, revokeSession, endStepUp, sessionIdForRefresh, issueUnlockShare, extendStepUp } from '../functions/sessions.js';
 import { audit } from '../functions/audit.js';
 import { rpFor, assertionOptions } from '../functions/passkeys.js';
 import { unauthorized, notFound } from '../libs/errors.js';
@@ -88,6 +88,10 @@ export default function authRoutes(ctx) {
   r.post('/quick-unlock', loginLimit, auth, validate(S.stepUp), async (req, res) => {
     res.json(await quickUnlock(ctx, req.auth, req.body, clientIp(req), rpFor(ctx, req)));
   });
+
+  /** Activity: slide an open reveal window forward (never revives an ended one, capped by REVEAL_MAX_MINUTES). */
+  const keepLimit = limiter(ctx.cfg, { windowMs: 15 * 60_000, limit: 300 });
+  r.post('/keepalive', keepLimit, auth, (req, res) => res.json({ revealUntil: extendStepUp(ctx, req.auth.sid) }));
 
   /** End the reveal window early (e.g. "hide all" button or client lock). */
   r.post('/step-down', auth, (req, res) => {

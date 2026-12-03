@@ -1,5 +1,5 @@
 import express, { Router } from 'express';
-import { validate, clientIp, requireAuth, requireStepUp, requireEdit, limiter } from '../libs/middleware.js';
+import { validate, clientIp, requireAuth, requireStepUp, requireEdit, requireMaster, limiter } from '../libs/middleware.js';
 import { breachRanges } from '../functions/breach.js';
 import { rpFor } from '../functions/passkeys.js';
 import * as S from '../functions/schemas.js';
@@ -12,6 +12,7 @@ export default function vaultRoutes(ctx) {
   const auth = requireAuth(ctx);
   const stepUp = requireStepUp(ctx);
   const edit = requireEdit(ctx);
+  const master = requireMaster(ctx); // security settings: master (key holder) devices only
 
   r.use(auth);
 
@@ -41,16 +42,16 @@ export default function vaultRoutes(ctx) {
 
   // Account
   r.get('/account', (req, res) => res.json(Account.accountInfo(ctx, req.auth, rpFor(ctx, req).rpID)));
-  r.post('/account/password', edit, stepUp, validate(S.passwordChange), async (req, res) => {
+  r.post('/account/password', master, stepUp, validate(S.passwordChange), async (req, res) => {
     res.json(await Account.changePassword(ctx, req.body, req.auth, clientIp(req)));
   });
-  r.post('/account/totp/begin', edit, stepUp, (req, res) => res.json(Account.beginTotpReset(ctx, req.auth)));
+  r.post('/account/totp/begin', master, stepUp, (req, res) => res.json(Account.beginTotpReset(ctx, req.auth)));
   // No step-up on confirm: the ticket is bound to this session and was issued under step-up, and
   // setting up a new authenticator may take longer than the reveal window.
-  r.post('/account/totp/confirm', edit, validate(S.totpConfirm), (req, res) => {
+  r.post('/account/totp/confirm', master, validate(S.totpConfirm), (req, res) => {
     res.json(Account.confirmTotpReset(ctx, req.body, req.auth, clientIp(req)));
   });
-  r.post('/account/recovery-codes', edit, stepUp, (req, res) => res.json(Account.regenerateRecoveryCodes(ctx, req.auth, clientIp(req))));
+  r.post('/account/recovery-codes', master, stepUp, (req, res) => res.json(Account.regenerateRecoveryCodes(ctx, req.auth, clientIp(req))));
 
   // Audit log
   r.get('/audit', (req, res) => res.json({ events: listAudit(ctx, { before: req.query.before, limit: req.query.limit }) }));

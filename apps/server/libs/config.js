@@ -59,6 +59,8 @@ export function loadConfig(overrides = null) {
     requireHttps: bool(env.REQUIRE_HTTPS, production),
     allowedIps: (env.ALLOWED_IPS || '').split(',').map((s) => s.trim()).filter(Boolean),
     revealWindowMs: int(env.REVEAL_WINDOW_MINUTES, 5) * 60_000,
+    // The reveal window slides with activity (POST /api/auth/keepalive) but never lasts longer than this in total.
+    revealMaxMs: int(env.REVEAL_MAX_MINUTES, 60) * 60_000,
     // Quick unlock (2FA only after a web refresh) stops working after this much inactivity on the
     // session, or this long after the full login, whichever comes first. Enforced by the server.
     quickUnlockIdleMs: int(env.QUICK_UNLOCK_IDLE_MINUTES, 720) * 60_000,

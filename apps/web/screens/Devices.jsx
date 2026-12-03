@@ -5,13 +5,14 @@ import { useVault } from '../libs/vault.jsx';
 import { BackButton, errMsg } from './ui.jsx';
 
 const STATUS = { approved: 'ok', pending: 'warn', revoked: 'bad' };
+const LEVEL = { master: 'Master', edit: 'Can edit', view: 'Viewer' };
 
 export default function Devices({ onBack }) {
   const v = useVault();
   const [devices, setDevices] = useState([]);
   const [err, setErr] = useState('');
   const [confirm, setConfirm] = useState(null);
-  const canEdit = v.canEdit; // view-only devices cannot approve, revoke or change permissions
+  const isMaster = v.isMaster; // only master (key holder) devices manage devices
 
   const load = useCallback(async () => {
     try {
@@ -43,12 +44,12 @@ export default function Devices({ onBack }) {
       <div className="body stack">
         <p className="muted">
           Only approved devices can sign in. A new device shows a fingerprint. Approve it only if the fingerprint matches what that device shows.
-          Each device is either <b>can edit</b> or <b>view only</b> (read, reveal with 2FA and copy, but no changes). {!canEdit && 'This device is view only, so it cannot change permissions.'}
+          Each device has a level. A <b>master</b> (key holder) does everything, including approving, locking and revoking devices and changing the master password, 2FA and passkeys. <b>Can edit</b> devices add, change and delete items. <b>Viewers</b> only read, reveal with 2FA and copy. {!isMaster && 'This device is not a master, so it cannot change any of this.'}
         </p>
         {err && <div className="error">{err}</div>}
         <table className="grid">
           <thead>
-            <tr><th>Device</th><th>Status</th><th>Permission</th><th>Fingerprint</th><th>Last seen</th><th /></tr>
+            <tr><th>Device</th><th>Status</th><th>Level</th><th>Fingerprint</th><th>Last seen</th><th /></tr>
           </thead>
           <tbody>
             {devices.map((d) => (
@@ -59,21 +60,26 @@ export default function Devices({ onBack }) {
                 </td>
                 <td><span className={`badge ${STATUS[d.status]}`}>{d.status}</span></td>
                 <td>
-                  {d.status !== 'approved' ? <span className="muted small">-</span> : canEdit ? (
-                    <select className="select" style={{ width: 'auto' }} value={d.role} aria-label={`Permission for ${d.name}`}
-                      onChange={(e) => act(() => PUT(`/api/devices/${d.id}/role`, { role: e.target.value }), e.target.value === 'view' ? 'Now view only.' : 'Can edit now.')}>
+                  {d.status !== 'approved' ? <span className="muted small">-</span> : isMaster ? (
+                    <select className="select" style={{ width: 'auto' }} value={d.role} aria-label={`Level of ${d.name}`}
+                      onChange={(e) => act(() => PUT(`/api/devices/${d.id}/role`, { role: e.target.value }), `${d.name} is now ${LEVEL[e.target.value].toLowerCase()}.`)}>
+                      <option value="master">Master (key holder)</option>
                       <option value="edit">Can edit</option>
-                      <option value="view">View only</option>
+                      <option value="view">Viewer</option>
                     </select>
-                  ) : <span className={`badge ${d.role === 'view' ? 'warn' : 'ok'}`}>{d.role === 'view' ? 'view only' : 'can edit'}</span>}
+                  ) : <span className={`badge ${d.role === 'view' ? 'warn' : 'ok'}`}>{LEVEL[d.role] || d.role}</span>}
+                  {d.locked && <div><span className="badge bad">locked</span></div>}
                 </td>
                 <td className="mono small">{d.fingerprint}</td>
                 <td className="small">{d.lastSeenAt ? new Date(d.lastSeenAt).toLocaleString() : '-'}</td>
                 <td>
                   <div className="row">
-                    {canEdit && d.status === 'pending' && <button className="btn sm primary" onClick={() => setConfirm({ type: 'approve', d, role: 'edit' })}>Approve</button>}
-                    {canEdit && d.status !== 'revoked' && !d.current && <button className="btn sm danger" onClick={() => setConfirm({ type: 'revoke', d })}>{d.status === 'pending' ? 'Reject' : 'Revoke'}</button>}
-                    {canEdit && <button className="btn sm" onClick={() => setConfirm({ type: 'rename', d, name: d.name })}>Rename</button>}
+                    {isMaster && d.status === 'pending' && <button className="btn sm primary" onClick={() => setConfirm({ type: 'approve', d, role: 'edit' })}>Approve</button>}
+                    {isMaster && d.status === 'approved' && !d.current && (d.locked
+                      ? <button className="btn sm" onClick={() => act(() => POST(`/api/devices/${d.id}/unlock`), `${d.name} unlocked.`)}>Unlock</button>
+                      : <button className="btn sm" title="Sign this device out now and block it until you unlock it" onClick={() => setConfirm({ type: 'lock', d })}>Lock</button>)}
+                    {isMaster && d.status !== 'revoked' && !d.current && <button className="btn sm danger" onClick={() => setConfirm({ type: 'revoke', d })}>{d.status === 'pending' ? 'Reject' : 'Revoke'}</button>}
+                    {isMaster && <button className="btn sm" onClick={() => setConfirm({ type: 'rename', d, name: d.name })}>Rename</button>}
                   </div>
                 </td>
               </tr>
@@ -89,6 +95,15 @@ export default function Devices({ onBack }) {
                 <button className="btn primary" disabled={!confirm.name.trim()}>Save</button>
                 <button type="button" className="btn" onClick={() => setConfirm(null)}>Cancel</button>
               </form>
+            ) : confirm.type === 'lock' ? (
+              <>
+                <h3>Lock "{confirm.d.name}"?</h3>
+                <p className="muted">It is signed out right away and cannot sign in again until you unlock it here. Nothing is deleted. Use Revoke to remove a device for good.</p>
+                <div className="row">
+                  <button className="btn primary" onClick={() => act(() => POST(`/api/devices/${confirm.d.id}/lock`), `${confirm.d.name} locked.`)}>Lock it</button>
+                  <button className="btn" onClick={() => setConfirm(null)}>Cancel</button>
+                </div>
+              </>
             ) : confirm.type === 'approve' ? (
               <>
                 <h3>Approve "{confirm.d.name}"?</h3>
@@ -99,7 +114,8 @@ export default function Devices({ onBack }) {
                     <span>What may this device do?</span>
                     <select className="select" value={confirm.role} onChange={(e) => setConfirm({ ...confirm, role: e.target.value })}>
                       <option value="edit">Can edit: add, change and delete items</option>
-                      <option value="view">View only: read, reveal with 2FA and copy</option>
+                      <option value="view">Viewer: read, reveal with 2FA and copy</option>
+                      <option value="master">Master (key holder): everything, including devices and security</option>
                     </select>
                   </label>
                 </div>

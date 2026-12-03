@@ -77,10 +77,22 @@ valid TOTP) and a key that never leaves the device, so Lock can reuse it. Hard l
 revoked/rejected session, limits exceeded) still wipe the sealed record. Keep it that way: never keep
 the raw vault key or the share on disk in the clear, and wipe the record in every hard path.
 
-### Why are device roles enforced in `requireEdit` and not in the token?
+### Offline use on the phone (plan, not built)
+Everything is encrypted on the server, so offline there is nothing to show. A safe design, in order of
+preference: (1) cache the **ciphertext** the server already returns (item metas and secrets) in the
+phone's storage, never plaintext; (2) unlock offline with the master password + Secret Key derived on
+the phone (Argon2id), optionally behind the phone's biometric; (3) read-only: no edits offline;
+(4) reveal without the server's 2FA is the weak point (the TOTP secret is not on the phone), so make
+it a per-device switch a master turns on, with a short maximum age (for example 3 days) after which the
+cache and the offline unlock are wiped until the phone has been online; (5) a remote **Lock** or revoke
+wipes the cache the next time the phone is online. Do not store the vault key, the Secret Key or the
+master password in the clear.
+
+### Why are device levels enforced in `requireEdit` / `requireMaster` and not in the token?
 A role change must apply immediately, including to sessions that already exist. The middleware reads
-the role from the database on each write. A view-only device can still reveal secrets, because
-viewing is its purpose; the 2FA step-up still applies.
+the role from the database on each write. A viewer can still reveal secrets, because viewing is
+its purpose; the 2FA step-up still applies. Security settings and device management are master-only
+because they change who can get in.
 
 ### Why does the server proxy the breach check?
 Calling HIBP from the browser would mean opening the CSP's `connect-src` to a third-party host.
