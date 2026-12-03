@@ -118,6 +118,7 @@ export const stepUp = z
 export const deviceStatus = z.object({ deviceId: uuid });
 export const deviceRename = z.object({ name: z.string().trim().min(1).max(64) });
 export const deviceRole = z.object({ role: z.enum(['view', 'edit', 'master']) });
+export const promoteSelf = z.object({ deploymentToken: z.string().min(16).max(256), otp });
 export const deviceApprove = z.object({ role: z.enum(['view', 'edit', 'master']).default('edit') });
 export const approveWithToken = z.object({ deploymentToken: z.string().min(16).max(256), otp, role: z.enum(['view', 'edit', 'master']).default('edit') });
 

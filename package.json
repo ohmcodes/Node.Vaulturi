@@ -26,6 +26,7 @@
     "test": "npm test -w @vaulturi/crypto -w @vaulturi/shared -w @vaulturi/server",
     "backup": "node deploy/scripts/backup.js",
     "setup-token": "node apps/server/bin/setup-token.js",
-    "factory-reset": "node apps/server/bin/factory-reset.js"
+    "factory-reset": "node apps/server/bin/factory-reset.js",
+    "devices": "node apps/server/bin/devices.js"
   }
 }

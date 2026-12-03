@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GET, POST, PATCH, PUT } from '../libs/api.js';
 import { useVault } from '../libs/vault.jsx';
-import { BackButton, errMsg } from './ui.jsx';
+import { BackButton, OtpInput, PasswordInput, errMsg } from './ui.jsx';
 
 const STATUS = { approved: 'ok', pending: 'warn', revoked: 'bad' };
 const LEVEL = { master: 'Master', edit: 'Can edit', view: 'Viewer' };
@@ -46,6 +46,19 @@ export default function Devices({ onBack }) {
           Only approved devices can sign in. A new device shows a fingerprint. Approve it only if the fingerprint matches what that device shows.
           Each device has a level. A <b>master</b> (key holder) does everything, including approving, locking and revoking devices and changing the master password, 2FA and passkeys. <b>Can edit</b> devices add, change and delete items. <b>Viewers</b> only read, reveal with 2FA and copy. {!isMaster && 'This device is not a master, so it cannot change any of this.'}
         </p>
+        <div className="section">
+          <div className="row wrap">
+            <span>
+              This device is {isMaster ? <span className="badge ok">🔑 a master (key holder)</span> : <span className="badge warn">not a master</span>}
+            </span>
+            <span className="spacer" />
+            {!isMaster && <button className="btn sm" onClick={() => setConfirm({ type: 'promote', token: '', otp: '' })}>Make this device a master...</button>}
+          </div>
+          <div className="muted small" style={{ marginTop: 6 }}>
+            Masters: {devices.filter((d) => d.role === 'master' && d.status === 'approved').map((d) => d.name).join(', ') || 'none'}
+            {!isMaster && '. Open Devices on a master, or use the button to promote this device with your deployment token and a 2FA code.'}
+          </div>
+        </div>
         {err && <div className="error">{err}</div>}
         <table className="grid">
           <thead>
@@ -55,7 +68,8 @@ export default function Devices({ onBack }) {
             {devices.map((d) => (
               <tr key={d.id}>
                 <td>
-                  <b>{d.name}</b> {d.current && <span className="badge ok">this device</span>}
+                  <b>{d.name}</b> {d.current && <span className="badge ok">this device</span>}{' '}
+                  {d.status === 'approved' && <span className={`badge ${d.role === 'master' ? 'ok' : d.role === 'view' ? 'warn' : ''}`} title={d.role === 'master' ? 'Master (key holder): manages devices and security' : d.role === 'edit' ? 'Can edit items' : 'Viewer: read only'}>{d.role === 'master' ? '🔑 Master' : d.role === 'edit' ? '✏️ Editor' : '👁 Viewer'}</span>}
                   <div className="muted small">{d.platform} · {d.lastIp || ''}</div>
                 </td>
                 <td><span className={`badge ${STATUS[d.status]}`}>{d.status}</span></td>
@@ -94,6 +108,17 @@ export default function Devices({ onBack }) {
                 <input className="input" autoFocus maxLength={64} value={confirm.name} onChange={(e) => setConfirm({ ...confirm, name: e.target.value })} />
                 <button className="btn primary" disabled={!confirm.name.trim()}>Save</button>
                 <button type="button" className="btn" onClick={() => setConfirm(null)}>Cancel</button>
+              </form>
+            ) : confirm.type === 'promote' ? (
+              <form className="stack" onSubmit={(e) => { e.preventDefault(); act(async () => { await POST('/api/devices/me/promote', { deploymentToken: confirm.token.trim(), otp: confirm.otp }, { retry: false }); await v.reloadAccount(); }, 'This device is now a master.'); }}>
+                <h3>Make this device a master</h3>
+                <p className="muted small">This is the owner's recovery path: it needs the server's deployment token and a current 2FA code. Docker: <code>docker compose exec vaulturi node apps/server/bin/setup-token.js</code>.</p>
+                <label className="field"><span>Deployment token</span><PasswordInput value={confirm.token} onChange={(t) => setConfirm({ ...confirm, token: t })} autoComplete="off" /></label>
+                <label className="field"><span>2FA code</span><OtpInput value={confirm.otp} onChange={(o) => setConfirm({ ...confirm, otp: o })} autoFocus={false} /></label>
+                <div className="row">
+                  <button className="btn primary" disabled={confirm.token.trim().length < 16 || confirm.otp.length !== 6}>Make master</button>
+                  <button type="button" className="btn" onClick={() => setConfirm(null)}>Cancel</button>
+                </div>
               </form>
             ) : confirm.type === 'lock' ? (
               <>

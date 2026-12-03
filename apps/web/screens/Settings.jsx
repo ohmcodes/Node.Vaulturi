@@ -244,6 +244,10 @@ function ThisDevice() {
   useEffect(() => { getProfile().then(setP); }, []);
   return (
     <Section title="This device">
+      <div>
+        Level: <span className={`badge ${v.role === 'master' ? 'ok' : v.role === 'view' ? 'warn' : ''}`}>{v.role === 'master' ? '🔑 Master (key holder)' : v.role === 'edit' ? '✏️ Can edit' : '👁 Viewer'}</span>
+        <span className="muted small"> {v.role === 'master' ? 'Manages devices and security.' : 'A master device sets this in Devices.'}</span>
+      </div>
       <label className="check">
         <input type="checkbox" checked={!!p?.secretKey} onChange={async (e) => { if (!e.target.checked) { await saveProfile({ secretKey: undefined }); setP(await getProfile()); } }} disabled={!p?.secretKey} />
         Secret Key is remembered on this device {p?.secretKey ? '' : '(not remembered)'}

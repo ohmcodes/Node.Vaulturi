@@ -63,6 +63,7 @@ export function accountInfo(ctx, auth, rpID) {
     revealUntil: s?.step_up_until ?? 0,
     recoveryCodesLeft: remainingRecoveryCodes(ctx),
     revealWindowMs: ctx.cfg.revealWindowMs,
+    offlineMaxDays: ctx.cfg.offlineMaxDays,
     passkeys: passkeyCount(ctx, rpID), // usable here (passkeys are bound to the address)
     createdAt: o.created_at,
   };

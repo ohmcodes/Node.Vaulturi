@@ -32,7 +32,8 @@ export default function vaultRoutes(ctx) {
   // Password health (decrypted and checked in the browser).
   r.get('/secrets', stepUp, (req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.json(Items.allSecrets(ctx, req.auth, clientIp(req)));
+    // ?for=offline labels the audit entry when the phone refreshes its encrypted offline copy.
+    res.json(Items.allSecrets(ctx, req.auth, clientIp(req), req.query.for === 'offline' && ctx.cfg.offlineMaxDays > 0 ? 'offline' : 'health'));
   });
   // Prefixes travel in the body (never in URLs or proxy logs), up to 100 per request.
   const breachLimit = limiter(ctx.cfg, { windowMs: 15 * 60_000, limit: 300 });

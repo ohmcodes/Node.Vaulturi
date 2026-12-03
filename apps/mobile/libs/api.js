@@ -21,11 +21,21 @@ export const setAccessToken = (t) => { accessToken = t; };
 export const getAccessToken = () => accessToken;
 export const setApiHandlers = (h) => { handlers = { ...handlers, ...h }; };
 
+/** True when the request never reached the server (no internet, server down, timeout). */
+export const isNetworkError = (e) => !!e && !e.status && (e.name === 'AbortError' || e instanceof TypeError || /network|timed? ?out|failed to fetch/i.test(String(e.message)));
+
 async function raw(method, path, body) {
   const headers = { 'x-vaulturi-client': 'mobile', accept: 'application/json' };
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (accessToken) headers.authorization = `Bearer ${accessToken}`;
-  const res = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12_000); // do not hang forever without internet
+  let res;
+  try {
+    res = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
   let data = null;
   try { data = await res.json(); } catch { data = null; }
   return { res, data };

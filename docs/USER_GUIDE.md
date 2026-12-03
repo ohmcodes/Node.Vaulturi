@@ -334,6 +334,12 @@ No browser extension yet. Copy and paste, or use Clip Relay. An autofill extensi
 **Which version is my server running?**
 Settings, About shows the build number. Compare it with the latest commit on GitHub. If it is older, the server has not pulled the newest image: run `docker compose pull` and `docker compose up -d`, then hard-refresh the page (Ctrl+F5).
 
+**Which device is the master, and how do I become one?**
+Every device shows a label (Master, Editor or Viewer) in Devices and in Settings. If none of the devices you can use is a master, open Devices on the device you want and press **Make this device a master...**: it asks for your deployment token and a 2FA code. On the server you can also run `docker compose exec vaulturi node apps/server/bin/devices.js list` and then `... set <device name> master`.
+
+**Does the phone work without internet?**
+Optionally, read-only. In the phone's Settings turn on **Offline access**: it keeps an encrypted copy of your vault on the phone. Choose how many days it may go without a sync (the server sets the maximum) and whether passwords and keys are stored too (off by default). With no internet, the sign-in screen offers **Open the offline copy**: type your master password (and Secret Key, unless the phone remembers it). 10 wrong attempts delete the copy, and so do Sign out and a master locking or revoking the phone. Without internet there is no 2FA check, which is why storing secrets offline is a separate choice. Reconnect and press **Go online** (or sign in as usual) to edit and refresh the copy.
+
 **Why does my phone only show items, and how do I let it edit?**
 It is a *Viewer*. On a master device, open Devices and change the phone to *Can edit* or *Master* (2FA needed).
 

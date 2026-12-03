@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, ScrollView, Text, View, Switch } from 'react-native';
 import { generateDeviceKeyPair, exportPublicJwk, deriveMasterKeys, unwrapVaultKey, signLogin } from '@vaulturi/crypto';
-import { POST, GET, setBaseUrl, setAccessToken, refresh } from '../libs/api';
+import { POST, GET, setBaseUrl, setAccessToken, refresh, isNetworkError } from '../libs/api';
 import { saveServer, saveDevice, forgetDevice, getProfile, saveProfile, saveRefreshToken } from '../libs/storage';
 import { rememberQuick, openQuick, clearQuick } from '../libs/quick';
 import { s, Btn, Field, Input, OtpField, Busy, C } from './common';
@@ -105,7 +105,7 @@ export function EnrollScreen({ device, onChanged }) {
   );
 }
 
-export function LoginScreen({ device, reason, onUnlocked }) {
+export function LoginScreen({ device, reason, onUnlocked, offlineReady, onOffline }) {
   const [username, setUsername] = useState('');
   const [pw, setPw] = useState('');
   const [sk, setSk] = useState('');
@@ -143,10 +143,10 @@ export function LoginScreen({ device, reason, onUnlocked }) {
       await saveProfile({ username, secretKey: remembered || rememberSk ? sk : undefined });
       await rememberQuick({ sid: r.sid, share: r.unlockShare, encKey, wrappedVaultKey: r.vault.wrappedVaultKey }); // next unlock: 2FA only
       setPw('');
-      onUnlocked({ key, revealUntil: r.revealUntil });
+      onUnlocked({ key, revealUntil: r.revealUntil, vault: r.vault });
     } catch (e) {
       if (e.code === 'device_not_approved') { await forgetDevice(); setErr('This device was removed from the whitelist.'); }
-      else setErr(e.message);
+      else setErr(isNetworkError(e) ? 'No connection to your vault.' : e.message);
       setOtp('');
     } finally {
       setStage('');
@@ -176,6 +176,7 @@ export function LoginScreen({ device, reason, onUnlocked }) {
       <Field label="2FA code"><OtpField value={otp} onChange={setOtp} /></Field>
       {!!err && <Text style={s.error}>{err}</Text>}
       {stage ? <Busy label={stage} /> : <Btn title="Unlock" primary onPress={submit} disabled={!pw || !sk || !username || otp.length !== 6} />}
+      {offlineReady && <Btn title="📴 No internet? Open the offline copy" onPress={onOffline} disabled={!!stage} />}
       <Text style={s.muted}>Device: {device.name}</Text>
     </ScrollView>
   );
@@ -186,7 +187,7 @@ export function LoginScreen({ device, reason, onUnlocked }) {
  * phone opens its sealed vault key. If the session ended or went idle too long, fall back to the full
  * sign-in (master password + 2FA).
  */
-export function QuickScreen({ device, reason, onUnlocked, onFullLogin }) {
+export function QuickScreen({ device, reason, onUnlocked, onFullLogin, offlineReady, onOffline }) {
   const [otp, setOtp] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -206,12 +207,12 @@ export function QuickScreen({ device, reason, onUnlocked, onFullLogin }) {
       if (!(await refresh())) return await fullLogin('Your session ended. Sign in again.');
       const r = await POST('/api/auth/quick-unlock', { otp: code }, { retry: false });
       const key = await openQuick(r.share);
-      onUnlocked({ key, revealUntil: r.revealUntil });
+      onUnlocked({ key, revealUntil: r.revealUntil, vault: r.vault });
     } catch (e) {
       if (['quick_unlock_unavailable', 'session_revoked', 'device_not_approved', 'invalid_token'].includes(e.code) || e.message === 'quick unlock data missing') {
         await fullLogin('Sign in again with your master password.');
       } else {
-        setErr(e.message);
+        setErr(isNetworkError(e) ? 'No connection to your vault.' : e.message);
         setOtp('');
       }
     } finally {
@@ -232,6 +233,7 @@ export function QuickScreen({ device, reason, onUnlocked, onFullLogin }) {
       <Field label="2FA code"><OtpField value={otp} onChange={setOtp} /></Field>
       {!!err && <Text style={s.error}>{err}</Text>}
       {busy ? <Busy label="Unlocking..." /> : <Btn title="Unlock" primary onPress={() => submit(otp)} disabled={otp.length !== 6} />}
+      {offlineReady && <Btn title="📴 No internet? Open the offline copy" onPress={onOffline} disabled={busy} />}
       <Btn title="Use master password instead" onPress={() => fullLogin('')} disabled={busy} />
       <Text style={s.muted}>Device: {device.name}</Text>
     </ScrollView>

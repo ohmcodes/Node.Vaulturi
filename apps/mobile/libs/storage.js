@@ -33,5 +33,12 @@ export const getQuick = () => getJson('vt.quick');
 export const saveQuick = (q) => setJson('vt.quick', q);
 export const clearQuick = () => del('vt.quick');
 
+/** Preferences for the optional offline copy: { enabled, maxAgeDays, allowReveal }. */
+export const getOfflinePrefs = () => getJson('vt.offline.prefs');
+export const saveOfflinePrefs = (p) => setJson('vt.offline.prefs', p);
+/** Wrong offline unlock attempts: { n, until }. */
+export const getOfflineFails = () => getJson('vt.offline.fails');
+export const saveOfflineFails = (f) => setJson('vt.offline.fails', f);
+
 export const getRefreshToken = () => SecureStore.getItemAsync('vt.rt', OPTS);
 export const saveRefreshToken = (t) => (t ? SecureStore.setItemAsync('vt.rt', t, OPTS) : del('vt.rt'));

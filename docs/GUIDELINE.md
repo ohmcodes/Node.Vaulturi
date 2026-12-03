@@ -77,16 +77,17 @@ valid TOTP) and a key that never leaves the device, so Lock can reuse it. Hard l
 revoked/rejected session, limits exceeded) still wipe the sealed record. Keep it that way: never keep
 the raw vault key or the share on disk in the clear, and wipe the record in every hard path.
 
-### Offline use on the phone (plan, not built)
-Everything is encrypted on the server, so offline there is nothing to show. A safe design, in order of
-preference: (1) cache the **ciphertext** the server already returns (item metas and secrets) in the
-phone's storage, never plaintext; (2) unlock offline with the master password + Secret Key derived on
-the phone (Argon2id), optionally behind the phone's biometric; (3) read-only: no edits offline;
-(4) reveal without the server's 2FA is the weak point (the TOTP secret is not on the phone), so make
-it a per-device switch a master turns on, with a short maximum age (for example 3 days) after which the
-cache and the offline unlock are wiped until the phone has been online; (5) a remote **Lock** or revoke
-wipes the cache the next time the phone is online. Do not store the vault key, the Secret Key or the
-master password in the clear.
+### Offline use on the phone (built: `apps/mobile/libs/offline.js`)
+Everything is encrypted on the server, so offline there is nothing to show unless the phone keeps a
+copy. The design: (1) cache only the **ciphertext** the server already returns, never plaintext;
+(2) unlock offline by deriving the key on the phone from the master password + Secret Key (Argon2id) and
+opening the wrapped vault key; (3) read-only; (4) revealing secrets offline has no 2FA check (the TOTP
+secret is not on the phone), so storing secrets offline is a separate default-off preference, the copy has
+a maximum age (user's choice, capped by the server's `OFFLINE_MAX_DAYS`), 10 wrong attempts delete it,
+and every hard lock deletes it; (5) it never stores the vault key, the Secret Key or the master password
+(the Secret Key may already be remembered by *key holder* mode, which is a separate setting). Rules for
+changes: keep `writeCache` ciphertext-only, keep the wipe on every hard path (`lock({ hard: true })`),
+and keep the age check in `isFresh` and `unlockOffline`.
 
 ### Why are device levels enforced in `requireEdit` / `requireMaster` and not in the token?
 A role change must apply immediately, including to sessions that already exist. The middleware reads

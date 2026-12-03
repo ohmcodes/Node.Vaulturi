@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validate, clientIp, limiter, requireAuth, requireStepUp, requireMaster } from '../libs/middleware.js';
 import * as S from '../functions/schemas.js';
-import { enrollDevice, deviceStatus, listDevices, approveDevice, approveWithToken, revokeDevice, renameDevice, setDeviceRole, lockDevice, unlockDevice } from '../functions/devices.js';
+import { enrollDevice, deviceStatus, listDevices, approveDevice, approveWithToken, revokeDevice, renameDevice, setDeviceRole, lockDevice, unlockDevice, promoteSelf } from '../functions/devices.js';
 
 export default function deviceRoutes(ctx) {
   const r = Router();
@@ -24,6 +24,9 @@ export default function deviceRoutes(ctx) {
   r.post('/:deviceId/approve-with-token', tokenLimit, id, validate(S.approveWithToken), (req, res) => {
     res.json(approveWithToken(ctx, req.valid.deviceId, req.body, clientIp(req)));
   });
+
+  // Any approved device can become a master with the deployment token + 2FA (recovery path).
+  r.post('/me/promote', tokenLimit, auth, validate(S.promoteSelf), (req, res) => res.json(promoteSelf(ctx, req.auth, req.body, clientIp(req))));
 
   r.get('/', auth, (req, res) => res.json({ devices: listDevices(ctx, req.auth.deviceId) }));
   // Managing devices is for master (key holder) devices only.
