@@ -9,7 +9,7 @@ import { getProfile, saveProfile } from '../libs/storage';
 const LEVEL = { master: '🔑 Master (key holder)', edit: '✏️ Can edit', view: '👁 Viewer' };
 const SK = /^VK1-[A-Z0-9-]{20,}$/;
 
-export default function Settings({ serverUrl, appName, device, role, onChangeServer, onBack, onSignOut, online, offline }) {
+export default function Settings({ serverUrl, appName, device, role, onChangeServer, onBack, onSignOut, online, offline, fingerprint }) {
   const [url, setUrl] = useState(serverUrl);
   const [urlErr, setUrlErr] = useState('');
   const [urlBusy, setUrlBusy] = useState(false);
@@ -86,6 +86,8 @@ export default function Settings({ serverUrl, appName, device, role, onChangeSer
           {!!note && <Text style={[s.muted, { color: C.accent }]}>{note}</Text>}
         </View>
 
+        {fingerprint && <FingerprintCard {...fingerprint} />}
+
         {offline && <OfflineCard {...offline} online={online} />}
 
         <View style={s.card}>
@@ -157,6 +159,44 @@ function OfflineCard({ prefs, serverMaxDays, info, online, onPrefs, onSyncNow, o
           )}
         </>
       )}
+    </View>
+  );
+}
+
+/** Fingerprint: instead of the 2FA code, and for the offline copy. */
+function FingerprintCard({ supported, prefs, allowedByMaster, offlineOn, hasSeal, note, onUnlock, onOffline }) {
+  const [busy, setBusy] = useState(false);
+  const run = async (fn, v) => { setBusy(true); try { await fn(v); } finally { setBusy(false); } };
+  return (
+    <View style={s.card}>
+      <Text style={s.h2}>👆 Fingerprint</Text>
+      {!supported ? (
+        <Text style={s.muted}>This phone has no fingerprint or face unlock set up. Add one in the phone's own settings first.</Text>
+      ) : (
+        <>
+          <Text style={s.muted}>A new sign-in always needs your master password and 2FA. The fingerprint only speeds up what comes after.</Text>
+
+          <View style={s.row}>
+            <Switch value={prefs.unlock} onValueChange={(v) => run(onUnlock, v)} disabled={busy} />
+            <Text style={[s.text, { flex: 1 }]}>Use fingerprint instead of the 2FA code</Text>
+          </View>
+          <Text style={s.muted}>
+            To unlock after Lock and to reveal secrets. It signs in with this phone's key, which only opens with your finger.
+            {prefs.unlock && !allowedByMaster ? ' A master device must allow it for this phone first (Devices, Fingerprint unlock). Until then the 2FA code is used.' : ''}
+            {prefs.unlock && allowedByMaster ? ' Allowed by a master.' : ''}
+          </Text>
+
+          <View style={s.row}>
+            <Switch value={prefs.offline} onValueChange={(v) => run(onOffline, v)} disabled={busy || !offlineOn} />
+            <Text style={[s.text, { flex: 1 }]}>Use fingerprint to open the offline copy</Text>
+          </View>
+          <Text style={s.muted}>
+            {!offlineOn ? 'Turn on Offline access below first. ' : ''}
+            Replaces typing the master password and Secret Key when you open the offline copy. {prefs.offline && !hasSeal ? 'To finish, sign out and sign in once with your master password.' : prefs.offline ? 'Ready.' : ''}
+          </Text>
+        </>
+      )}
+      {!!note && <Text style={[s.muted, { color: C.accent }]}>{note}</Text>}
     </View>
   );
 }

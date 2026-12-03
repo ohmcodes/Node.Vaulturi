@@ -10,13 +10,26 @@
     "ios": {
       "bundleIdentifier": "com.ohmcodes.vaulturi",
       "supportsTablet": true,
-      "infoPlist": { "NSFaceIDUsageDescription": "Unlock secure storage on this device." }
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Unlock secure storage on this device."
+      }
     },
     "android": {
       "package": "com.ohmcodes.vaulturi",
-      "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#0b1120" },
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0b1120"
+      },
       "allowBackup": false
     },
-    "plugins": ["expo-secure-store"]
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Unlock Vaulturi with Face ID."
+        }
+      ]
+    ]
   }
 }

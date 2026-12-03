@@ -29,3 +29,19 @@ export async function verifyLogin(publicJwk, nonce, deviceId, signature) {
   const key = await subtle().importKey('jwk', { kty: publicJwk.kty, crv: publicJwk.crv, x: publicJwk.x, y: publicJwk.y }, ALG, false, ['verify']);
   return subtle().verify({ name: 'ECDSA', hash: 'SHA-256' }, key, fromB64u(signature), utf8(loginMessage(nonce, deviceId)));
 }
+
+// Biometric unlock: the phone keeps a copy of its device key behind the fingerprint. Signing a fresh
+// server nonce proves "this approved phone, and its owner's finger" to the server, which then accepts
+// it in place of a 2FA code (only for devices a master allowed). A different message prefix from
+// login, so a login signature can never be replayed here or the other way round.
+export const biometricMessage = (nonce, deviceId) => `vaulturi-biometric/v1|${nonce}|${deviceId}`;
+
+export async function signBiometric(privateKey, nonce, deviceId) {
+  const sig = await subtle().sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, utf8(biometricMessage(nonce, deviceId)));
+  return b64u(new Uint8Array(sig));
+}
+
+export async function verifyBiometric(publicJwk, nonce, deviceId, signature) {
+  const key = await subtle().importKey('jwk', { kty: publicJwk.kty, crv: publicJwk.crv, x: publicJwk.x, y: publicJwk.y }, ALG, false, ['verify']);
+  return subtle().verify({ name: 'ECDSA', hash: 'SHA-256' }, key, fromB64u(signature), utf8(biometricMessage(nonce, deviceId)));
+}

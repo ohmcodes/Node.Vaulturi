@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validate, clientIp, limiter, requireAuth, requireStepUp, requireMaster } from '../libs/middleware.js';
 import * as S from '../functions/schemas.js';
-import { enrollDevice, deviceStatus, listDevices, approveDevice, approveWithToken, revokeDevice, renameDevice, setDeviceRole, lockDevice, unlockDevice, promoteSelf } from '../functions/devices.js';
+import { enrollDevice, deviceStatus, listDevices, approveDevice, approveWithToken, revokeDevice, renameDevice, setDeviceRole, lockDevice, unlockDevice, promoteSelf, setDeviceBiometric } from '../functions/devices.js';
 
 export default function deviceRoutes(ctx) {
   const r = Router();
@@ -34,6 +34,7 @@ export default function deviceRoutes(ctx) {
   r.post('/:deviceId/revoke', auth, master, stepUp, id, (req, res) => res.json(revokeDevice(ctx, req.valid.deviceId, req.auth, clientIp(req))));
   r.patch('/:deviceId', auth, master, id, validate(S.deviceRename), (req, res) => res.json(renameDevice(ctx, req.valid.deviceId, req.body, req.auth)));
   r.put('/:deviceId/role', auth, master, stepUp, id, validate(S.deviceRole), (req, res) => res.json(setDeviceRole(ctx, req.valid.deviceId, req.body.role, req.auth, clientIp(req))));
+  r.put('/:deviceId/biometric', auth, master, stepUp, id, validate(S.deviceBiometric), (req, res) => res.json(setDeviceBiometric(ctx, req.valid.deviceId, req.body.enabled, req.auth, clientIp(req))));
   r.post('/:deviceId/lock', auth, master, stepUp, id, (req, res) => res.json(lockDevice(ctx, req.valid.deviceId, req.auth, clientIp(req))));
   r.post('/:deviceId/unlock', auth, master, stepUp, id, (req, res) => res.json(unlockDevice(ctx, req.valid.deviceId, req.auth, clientIp(req))));
 

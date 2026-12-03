@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added (fingerprint)
+
+- **Fingerprint unlock on the phone** (Settings, Fingerprint), two separate switches:
+  - **Instead of the 2FA code**, to unlock after Lock and to reveal secrets. The phone keeps a copy of its device key behind the fingerprint (OS keystore) and signs a fresh server nonce with it; the server accepts that signature in place of a 2FA code. It only works for phones a **master allows** (Devices, "Fingerprint unlock" on a phone's row; `PUT /api/devices/:id/biometric`), each challenge is single use and expires in 2 minutes, wrong proofs count toward the same lockout as wrong codes, and a new sign-in still always needs the master password + Secret Key + 2FA. Logged as `step_up` / `quick_unlock` with factor `biometric`.
+  - **To open the offline copy** without typing the master password: at a full sign-in the vault key is sealed with a random key that lives behind the fingerprint. If you switch it on while only quick-unlocked, sign out and sign in once with the master password to finish. Deleted with the offline copy.
+  New crypto functions `signBiometric` / `verifyBiometric` (own message prefix, a login signature is not a biometric proof) and `sealVaultKeyForDevice` / `openDeviceSealed`; existing outputs unchanged. New `devices.biometric` column, `POST /api/auth/biometric/challenge`, `biometric` on `/api/vault/account` and `/api/devices`.
+
 ### Added (offline, masters)
 
 - **Offline mode on the phone (optional, read-only).** Settings, Offline access: keep an encrypted copy of your vault on the phone, choose how many days it may go without a sync (1, 3, 7, 14 or 30, never above the server's `OFFLINE_MAX_DAYS`, default 7; `0` turns offline copies off server-wide) and whether secrets are stored too. With no internet the sign-in screens offer "Open the offline copy": you type the master password (and Secret Key unless this phone remembers it) and the key is derived on the phone, so nothing needs the server. 10 wrong attempts delete the copy (a delay starts after 5), the copy expires after your chosen number of days, and sign-out, a revoked or locked device, and changing the server address delete it. Offline reveals need no 2FA code (it cannot be checked offline), so they are a separate opt-in that is off by default. The copy contains only ciphertext the server already stores, plus the KDF salt and the wrapped vault key. The secret parts are refreshed with `GET /api/vault/secrets?for=offline` (audited as `offline_sync`) while the reveal window opened by unlocking is still open.

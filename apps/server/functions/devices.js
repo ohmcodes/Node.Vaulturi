@@ -15,6 +15,7 @@ const view = (d, currentId) => ({
   status: d.status,
   role: d.role || 'edit',
   locked: !!d.locked,
+  biometric: !!d.biometric,
   fingerprint: d.fingerprint,
   createdAt: d.created_at,
   approvedAt: d.approved_at,
@@ -133,6 +134,15 @@ export function promoteSelf(ctx, auth, { deploymentToken, otp }, ip) {
   ctx.db.prepare("UPDATE devices SET role = 'master' WHERE id = ?").run(auth.deviceId);
   audit(ctx, 'device_role_changed', { deviceId: auth.deviceId, ip, detail: { device: auth.deviceId, name: d.name, role: 'master', via: 'deployment_token' } });
   return view({ ...d, role: 'master' }, auth.deviceId);
+}
+
+/** A master allows (or stops) fingerprint unlock for a device. */
+export function setDeviceBiometric(ctx, id, enabled, auth, ip) {
+  const d = get(ctx, id);
+  if (d.status !== 'approved') throw badRequest('not_approved', 'Only approved devices can use fingerprint unlock.');
+  ctx.db.prepare('UPDATE devices SET biometric = ? WHERE id = ?').run(enabled ? 1 : 0, id);
+  audit(ctx, 'device_biometric_changed', { deviceId: auth.deviceId, ip, detail: { device: id, name: d.name, enabled } });
+  return view({ ...d, biometric: enabled ? 1 : 0 }, auth.deviceId);
 }
 
 export function unlockDevice(ctx, id, auth, ip) {

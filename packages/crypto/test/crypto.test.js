@@ -6,6 +6,7 @@ import {
   encryptJSON, decryptJSON, createVaultKey, unwrapVaultKey, rewrapVaultKey, aad,
   generateDeviceKeyPair, exportPublicJwk, signLogin, verifyLogin,
   generateLocalKey, sealVaultKeyForQuickUnlock, openQuickUnlock,
+  signBiometric, verifyBiometric, sealVaultKeyForDevice, openDeviceSealed,
 } from '../src/index.js';
 
 // Fast params for tests only (still above the validator floor).
@@ -141,4 +142,28 @@ test('quick unlock needs both the device key and the server share', async () => 
   await assert.rejects(openQuickUnlock({ sealed, localKey, share: b64u(randomBytes(32)), sid }));
   await assert.rejects(openQuickUnlock({ sealed, localKey: await generateLocalKey(), share, sid }));
   await assert.rejects(openQuickUnlock({ sealed, localKey, share, sid: 'sid-2' }));
+});
+
+test('biometric proof is bound to the nonce and device, and is not a login signature', async () => {
+  const kp = await generateDeviceKeyPair(false);
+  const jwk = await exportPublicJwk(kp.publicKey);
+  const sig = await signBiometric(kp.privateKey, 'bio.n1', 'dev-1');
+  assert.equal(await verifyBiometric(jwk, 'bio.n1', 'dev-1', sig), true);
+  assert.equal(await verifyBiometric(jwk, 'bio.n2', 'dev-1', sig), false);
+  assert.equal(await verifyBiometric(jwk, 'bio.n1', 'dev-2', sig), false);
+  assert.equal(await verifyLogin(jwk, 'bio.n1', 'dev-1', sig), false, 'not valid as a login signature');
+  const login = await signLogin(kp.privateKey, 'bio.n1', 'dev-1');
+  assert.equal(await verifyBiometric(jwk, 'bio.n1', 'dev-1', login), false, 'a login signature is not a biometric proof');
+});
+
+test('a vault key sealed for the device opens only with that device key', async () => {
+  const importKey = (raw) => globalThis.crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  const encKey = await importKey(randomBytes(32));
+  const { wrapped, key } = await createVaultKey(encKey);
+  const localKey = await importKey(randomBytes(32));
+  const sealed = await sealVaultKeyForDevice({ encKey, wrappedVaultKey: wrapped, localKey, deviceId: 'dev-1' });
+  const opened = await openDeviceSealed({ sealed, localKey, deviceId: 'dev-1' });
+  assert.deepEqual(await decryptJSON(opened, await encryptJSON(key, { a: 1 }, 'x'), 'x'), { a: 1 });
+  await assert.rejects(openDeviceSealed({ sealed, localKey: await importKey(randomBytes(32)), deviceId: 'dev-1' }));
+  await assert.rejects(openDeviceSealed({ sealed, localKey, deviceId: 'dev-2' }));
 });

@@ -12,7 +12,8 @@ import * as ScreenCapture from 'expo-screen-capture';
 import { decryptJSON, encryptJSON, aad, b64u, randomBytes } from '@vaulturi/crypto';
 import { splitFields } from '@vaulturi/shared';
 import { GET, POST, PUT, DEL, setBaseUrl, setAccessToken, getAccessToken, getBaseUrl, setApiHandlers, isNetworkError } from './libs/api';
-import { getServer, saveServer, getDevice, saveRefreshToken, getRefreshToken } from './libs/storage';
+import { getServer, saveServer, getDevice, saveRefreshToken, getRefreshToken, getBioPrefs, saveBioPrefs } from './libs/storage';
+import { fingerprintAvailable, confirmFingerprint, storeUnlockKey, removeUnlockKey, signWithFingerprint, hasFingerprintSeal, wipeFingerprintOffline } from './libs/biometric';
 import { getQuick, clearQuick } from './libs/quick';
 import { getPrefs, savePrefs, readCache, writeCache, wipeCache, offlineAvailable } from './libs/offline';
 import { ServerScreen, EnrollScreen, LoginScreen, QuickScreen } from './screens/Auth';
@@ -84,6 +85,12 @@ function Main() {
   const [prefs, setPrefs] = useState({ enabled: false, maxAgeDays: 3, allowReveal: false });
   const [serverMaxDays, setServerMaxDays] = useState(7);
   const [cacheInfo, setCacheInfo] = useState(null);
+  // fingerprint
+  const [bioSupported, setBioSupported] = useState(false);
+  const [bioPrefs, setBioPrefs] = useState({ unlock: false, offline: false });
+  const [bioAllowed, setBioAllowed] = useState(false); // a master allowed fingerprint unlock for this phone
+  const [bioSeal, setBioSeal] = useState(false);
+  const [bioNote, setBioNote] = useState('');
 
   const key = useRef(null);
   const ws = useRef(null);
@@ -103,6 +110,7 @@ function Main() {
   useEffect(() => {
     ScreenCapture.preventScreenCaptureAsync().catch(() => {});
     getPrefs().then(setPrefs);
+    Promise.all([getBioPrefs(), fingerprintAvailable(), hasFingerprintSeal()]).then(([p, ok, seal]) => { setBioPrefs(p); setBioSupported(ok); setBioSeal(seal); });
   }, []);
 
   const afterAuthPhase = useCallback(async () => {
@@ -157,6 +165,8 @@ function Main() {
       await saveRefreshToken(null);
       await clearQuick().catch(() => {});
       await wipeCache();
+      await wipeFingerprintOffline();
+      setBioSeal(false);
       setCacheInfo(null);
     }
     setAccessToken(null);
@@ -283,6 +293,7 @@ function Main() {
       setRole(a.role || 'edit');
       roleRef.current = a.role || 'edit';
       if (a.appName) setAppName(a.appName);
+      setBioAllowed(!!a.biometric);
       maxDaysRef.current = a.offlineMaxDays ?? 7;
       setServerMaxDays(maxDaysRef.current);
     } catch { /* keep defaults */ }
@@ -419,6 +430,42 @@ function Main() {
     }
   };
 
+  // ---- fingerprint (Settings, step-up) ----
+  const onBioUnlock = async (on) => {
+    setBioNote('');
+    if (on) {
+      if (!(await confirmFingerprint('Turn on fingerprint unlock'))) return setBioNote('The fingerprint was not confirmed.');
+      try {
+        await storeUnlockKey(device.privateJwk);
+      } catch (e) {
+        return setBioNote(`Could not store the key behind your fingerprint: ${e.message}`);
+      }
+    } else {
+      await removeUnlockKey();
+    }
+    const p = { ...bioPrefs, unlock: on };
+    await saveBioPrefs(p);
+    setBioPrefs(p);
+  };
+  const onBioOffline = async (on) => {
+    setBioNote('');
+    if (on && !(await confirmFingerprint('Open the offline copy with your fingerprint'))) return setBioNote('The fingerprint was not confirmed.');
+    if (!on) { await wipeFingerprintOffline(); setBioSeal(false); }
+    const p = { ...bioPrefs, offline: on };
+    await saveBioPrefs(p);
+    setBioPrefs(p);
+    if (on) setBioNote('Sign out and sign in once with your master password to finish.');
+  };
+  // Step-up (reveal) with the fingerprint instead of a 2FA code.
+  const stepUpWithFingerprint = async () => {
+    const ch = await POST('/api/auth/biometric/challenge', {}, { retry: false });
+    const signature = await signWithFingerprint(ch.nonce, device.deviceId);
+    const r = await POST('/api/auth/step-up', { biometric: { nonce: ch.nonce, signature } }, { retry: false });
+    setRevealUntil(r.revealUntil);
+    stepUp?.resolve();
+    setStepUp(null);
+  };
+
   let body = null;
   let header = null;
   if (phase === 'boot') body = <Text style={[s.muted, { padding: 24 }]}>Loading...</Text>;
@@ -438,6 +485,7 @@ function Main() {
         onChangeServer={changeServer}
         onBack={() => setShowSettings(false)}
         onSignOut={() => lock('Signed out.', { hard: true })}
+        fingerprint={{ supported: bioSupported, prefs: bioPrefs, allowedByMaster: bioAllowed, offlineOn: prefs.enabled, hasSeal: bioSeal, note: bioNote, onUnlock: onBioUnlock, onOffline: onBioOffline }}
         offline={{ prefs, serverMaxDays, info: cacheInfo, onPrefs: onOfflinePrefs, onSyncNow: () => syncOffline(), onWipe: async () => { await wipeCache(); setCacheInfo(null); } }}
       />
     );
@@ -516,6 +564,7 @@ function Main() {
       )}
       <StepUpModal
         visible={!!stepUp}
+        onFingerprint={bioPrefs.unlock && bioSupported && bioAllowed && !offlineMode ? stepUpWithFingerprint : null}
         onCancel={() => { stepUp?.reject(new Error('cancelled')); setStepUp(null); }}
         onSubmit={async (otp) => {
           const r = await POST('/api/auth/step-up', { otp }, { retry: false });

@@ -83,6 +83,12 @@ export default function Devices({ onBack }) {
                     </select>
                   ) : <span className={`badge ${d.role === 'view' ? 'warn' : 'ok'}`}>{LEVEL[d.role] || d.role}</span>}
                   {d.locked && <div><span className="badge bad">locked</span></div>}
+                  {d.status === 'approved' && ['android', 'ios'].includes(d.platform) && (isMaster ? (
+                    <label className="check small" title="Lets this phone use its fingerprint instead of a 2FA code to unlock and to reveal secrets. A new sign-in still needs the master password.">
+                      <input type="checkbox" checked={!!d.biometric} onChange={(e) => act(() => PUT(`/api/devices/${d.id}/biometric`, { enabled: e.target.checked }), e.target.checked ? `Fingerprint unlock allowed for ${d.name}.` : `Fingerprint unlock turned off for ${d.name}.`)} />
+                      👆 Fingerprint unlock
+                    </label>
+                  ) : d.biometric ? <div><span className="badge">👆 fingerprint</span></div> : null)}
                 </td>
                 <td className="mono small">{d.fingerprint}</td>
                 <td className="small">{d.lastSeenAt ? new Date(d.lastSeenAt).toLocaleString() : '-'}</td>

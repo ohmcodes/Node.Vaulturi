@@ -10,6 +10,7 @@ import {
 import { createSession, grantStepUp, getUnlockShare, wipeUnlockShare } from './sessions.js';
 import { audit } from './audit.js';
 import { assertionOptions, verifyAssertion } from './passkeys.js';
+import { checkBiometric } from './biometric.js';
 
 const CHALLENGE_TTL = 2 * 60_000;
 
@@ -23,8 +24,11 @@ export function prelogin(ctx, { username }) {
   return { salt: ctx.keys.mac(`fake-salt|${username.toLowerCase()}`).slice(0, 22), params: KDF_DEFAULTS };
 }
 
+const factorDetail = (b) => (b.passkey ? { detail: { factor: 'passkey' } } : b.biometric ? { detail: { factor: 'biometric' } } : {});
+
 /** Second factor for step-up / quick unlock: a TOTP code or a passkey assertion bound to this session. */
-async function checkSecondFactor(ctx, auth, { otp, passkey }, rp) {
+async function checkSecondFactor(ctx, auth, { otp, passkey, biometric }, rp) {
+  if (biometric) return checkBiometric(ctx, auth, biometric);
   if (passkey) return verifyAssertion(ctx, 'step_up', auth.sid, passkey, rp);
   return checkOwnerTotp(ctx, otp);
 }
@@ -114,7 +118,7 @@ export async function quickUnlock(ctx, auth, body, ip, rp) {
   }
   resetFailures(ctx);
   const revealUntil = grantStepUp(ctx, auth.sid);
-  audit(ctx, 'quick_unlock', { deviceId: auth.deviceId, ip, ...(body.passkey ? { detail: { factor: 'passkey' } } : {}) });
+  audit(ctx, 'quick_unlock', { deviceId: auth.deviceId, ip, ...(factorDetail(body)) });
   const o = getOwner(ctx);
   return { share, revealUntil, vault: { wrappedVaultKey: o.wrapped_vault_key, kdf: { salt: o.kdf_salt, params: JSON.parse(o.kdf_params) } } };
 }
@@ -128,6 +132,6 @@ export async function stepUp(ctx, auth, body, ip, rp) {
   }
   resetFailures(ctx);
   const until = grantStepUp(ctx, auth.sid);
-  audit(ctx, 'step_up', { deviceId: auth.deviceId, ip, ...(body.passkey ? { detail: { factor: 'passkey' } } : {}) });
+  audit(ctx, 'step_up', { deviceId: auth.deviceId, ip, ...(factorDetail(body)) });
   return { revealUntil: until };
 }

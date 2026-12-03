@@ -93,6 +93,7 @@ export const aad = {
   clip: (clipId) => `vaulturi/clip/${clipId}`,
   quickUnlockInner: (sid) => `vaulturi/quick-unlock/${sid}/share`,
   quickUnlockOuter: (sid) => `vaulturi/quick-unlock/${sid}/device`,
+  deviceSealed: (deviceId) => `vaulturi/device-sealed/${deviceId}/vault-key`,
 };
 
 // ---------- quick unlock (2FA only, same session, e.g. after a page refresh) ----------
@@ -131,5 +132,30 @@ export async function openQuickUnlock({ sealed, localKey, share, sid }) {
     wipe(inner);
     wipe(shareRaw);
     if (raw) wipe(raw);
+  }
+}
+
+// ---------- fingerprint-opened vault key (phone) ----------
+// At a full login the vault key is encrypted with a random device key that the phone keeps behind the
+// fingerprint (OS keystore). Opening it later needs that key, i.e. the finger. Used to open the
+// offline copy without typing the master password. New functions: existing outputs unchanged.
+
+export async function sealVaultKeyForDevice({ encKey, wrappedVaultKey, localKey, deviceId }) {
+  const raw = await decryptBytes(encKey, wrappedVaultKey, VAULT_KEY_AAD);
+  try {
+    if (raw.length !== 32) throw new Error('bad key length');
+    return await encryptBytes(localKey, raw, aad.deviceSealed(deviceId));
+  } finally {
+    wipe(raw);
+  }
+}
+
+export async function openDeviceSealed({ sealed, localKey, deviceId }) {
+  const raw = await decryptBytes(localKey, sealed, aad.deviceSealed(deviceId));
+  try {
+    if (raw.length !== 32) throw new Error('bad vault key');
+    return await importAes(raw);
+  } finally {
+    wipe(raw);
   }
 }

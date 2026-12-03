@@ -92,7 +92,7 @@ export function Busy({ label }) {
   );
 }
 
-export function StepUpModal({ visible, onSubmit, onCancel }) {
+export function StepUpModal({ visible, onSubmit, onCancel, onFingerprint }) {
   const [otp, setOtp] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -122,6 +122,17 @@ export function StepUpModal({ visible, onSubmit, onCancel }) {
             <View style={{ flex: 1 }} />
             <Btn title={busy ? '...' : 'Unlock'} primary disabled={busy || otp.length !== 6} onPress={submit} />
           </View>
+          {onFingerprint && (
+            <Btn
+              title="👆 Use fingerprint"
+              disabled={busy}
+              onPress={async () => {
+                setBusy(true);
+                setErr('');
+                try { await onFingerprint(); } catch (e) { setErr(e.code === 'biometric_not_allowed' ? 'A master device has not allowed fingerprint for this phone.' : e.message); } finally { setBusy(false); }
+              }}
+            />
+          )}
         </View>
       </View>
     </Modal>

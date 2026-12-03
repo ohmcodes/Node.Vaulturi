@@ -89,6 +89,17 @@ and every hard lock deletes it; (5) it never stores the vault key, the Secret Ke
 changes: keep `writeCache` ciphertext-only, keep the wipe on every hard path (`lock({ hard: true })`),
 and keep the age check in `isFresh` and `unlockOffline`.
 
+### Fingerprint unlock (built: `apps/mobile/libs/biometric.js`, `apps/server/functions/biometric.js`)
+Two uses, kept separate on purpose. (1) *Instead of the 2FA code*: a device-key signature over a server
+nonce, with the key behind the fingerprint. It reuses the device identity we already have, so the server
+needs no new secret; a master decides per phone because it lowers the bar from "a code from another app"
+to "this phone + a finger". It is accepted only for step-up and quick unlock, never for login: the master
+password and Secret Key protect the data if the server is stolen and must stay mandatory for new
+sessions. (2) *Instead of the master password for the offline copy*: a random key lives behind the
+fingerprint and the vault key is sealed with it at a full sign-in (the only time we have the derived key).
+Rules: a biometric message must keep its own prefix (`vaulturi-biometric/v1`), challenges are single use,
+and every hard lock wipes the offline fingerprint material.
+
 ### Why are device levels enforced in `requireEdit` / `requireMaster` and not in the token?
 A role change must apply immediately, including to sessions that already exist. The middleware reads
 the role from the database on each write. A viewer can still reveal secrets, because viewing is
