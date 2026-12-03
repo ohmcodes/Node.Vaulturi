@@ -11,7 +11,8 @@ name: Clean up old Docker images
 # account's packages, so without that secret the job stops with a message and deletes nothing.
 #
 # Run it by hand first (Actions, Clean up old Docker images, Run workflow) with dry_run ticked: it
-# only lists what it WOULD delete. The weekly schedule really deletes.
+# only lists what it WOULD delete. The weekly schedule really deletes (older than 7 days, keeping 5).
+# To clear a backlog at once, run it by hand with a short cut_off such as 1h.
 on:
   schedule:
     - cron: '17 3 * * 0' # Sundays 03:17 UTC
@@ -21,6 +22,14 @@ on:
         description: 'Only list what would be deleted'
         type: boolean
         default: true
+      cut_off:
+        description: 'Delete versions older than this (for example 7d, 1d, 1h). Use 1h to clear everything except the newest ones'
+        type: string
+        default: '7d'
+      keep:
+        description: 'Always keep this many of the newest versions'
+        type: string
+        default: '5'
 
 permissions: {}
 
@@ -42,7 +51,7 @@ jobs:
           account: user
           token: ${{ secrets.GHCR_CLEANUP_TOKEN }}
           image-names: vaulturi
-          cut-off: 7d
-          keep-n-most-recent: 5
+          cut-off: ${{ github.event_name == 'workflow_dispatch' && inputs.cut_off || '7d' }}
+          keep-n-most-recent: ${{ github.event_name == 'workflow_dispatch' && inputs.keep || '5' }}
           tag-selection: both
           dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
