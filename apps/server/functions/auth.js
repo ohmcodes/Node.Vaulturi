@@ -30,8 +30,9 @@ async function checkSecondFactor(ctx, auth, { otp, passkey }, rp) {
 }
 
 export async function issueChallenge(ctx, { deviceId }, rp) {
-  const d = ctx.db.prepare('SELECT status FROM devices WHERE id = ?').get(deviceId);
+  const d = ctx.db.prepare('SELECT status, locked FROM devices WHERE id = ?').get(deviceId);
   if (!d || d.status === 'revoked') throw forbidden('device_not_approved', 'This device is not on the whitelist.');
+  if (d.locked) throw forbidden('device_locked', 'This device was locked by a master device. Ask the owner to unlock it.');
   if (d.status === 'pending') throw forbidden('device_pending', 'This device is waiting for approval.', { status: 'pending' });
   const nonce = randomToken(32);
   ctx.db.prepare('INSERT INTO challenges (nonce, device_id, expires_at) VALUES (?, ?, ?)').run(nonce, deviceId, Date.now() + CHALLENGE_TTL);
@@ -51,6 +52,7 @@ export async function login(ctx, body, ip, rp) {
   // 2. device must be approved and the signature must verify with its registered key
   const dev = ctx.db.prepare('SELECT * FROM devices WHERE id = ?').get(body.deviceId);
   if (!dev || dev.status !== 'approved') throw forbidden('device_not_approved');
+  if (dev.locked) throw forbidden('device_locked', 'This device was locked by a master device.');
   let sigOk = false;
   try {
     sigOk = await verifyLogin(JSON.parse(dev.public_jwk), body.nonce, body.deviceId, body.signature);

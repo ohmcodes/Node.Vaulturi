@@ -159,6 +159,7 @@ Configuration is read from environment variables, and from a `.env` file at the 
 | `REQUIRE_HTTPS` | `true` in production, else `false` | Reject non-HTTPS requests with 426 and send HSTS |
 | `ALLOWED_IPS` | empty (allow all) | Comma-separated IPs or CIDRs |
 | `REVEAL_WINDOW_MINUTES` | `5` | How long a 2FA step-up keeps secrets revealable |
+| `REVEAL_MAX_MINUTES` | `60` | The reveal window slides with activity (`POST /api/auth/keepalive`) but ends this long after the 2FA that opened it |
 | `QUICK_UNLOCK_IDLE_MINUTES` | `720` | Server-side idle limit for the 2FA-only unlock after a lock or refresh (no authenticated request for this long: master password again) |
 | `QUICK_UNLOCK_MAX_HOURS` | `168` | Hard maximum age of a session's quick-unlock share after the full login |
 | `BREACH_CHECK` | `true` | Password health: proxy Have I Been Pwned range lookups. `false` disables it and all outbound requests |

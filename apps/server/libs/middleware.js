@@ -83,12 +83,13 @@ export const requireAuth = (ctx, { touch = true } = {}) => async (req, _res, nex
   }
   const s = ctx.db
     .prepare(
-      `SELECT s.id, s.device_id, s.step_up_until, s.expires_at, s.revoked_at, s.last_active_at, d.status
+      `SELECT s.id, s.device_id, s.step_up_until, s.expires_at, s.revoked_at, s.last_active_at, d.status, d.locked
        FROM sessions s JOIN devices d ON d.id = s.device_id WHERE s.id = ?`,
     )
     .get(claims.sid);
   if (!s || s.revoked_at || s.expires_at < Date.now() || s.device_id !== claims.did) return next(unauthorized('session_revoked'));
   if (s.status !== 'approved') return next(unauthorized('device_not_approved'));
+  if (s.locked) return next(unauthorized('device_locked'));
   // lastActiveAt is the value BEFORE this request, so quick unlock can check the idle limit.
   req.auth = { sid: s.id, deviceId: s.device_id, stepUpUntil: s.step_up_until, lastActiveAt: s.last_active_at || 0 };
   if (touch) ctx.db.prepare('UPDATE sessions SET last_active_at = ? WHERE id = ?').run(Date.now(), s.id);
@@ -103,7 +104,18 @@ export const requireAuth = (ctx, { touch = true } = {}) => async (req, _res, nex
 export const requireEdit = (ctx) => (req, _res, next) => {
   if (!req.auth) return next(unauthorized());
   const d = ctx.db.prepare('SELECT role FROM devices WHERE id = ?').get(req.auth.deviceId);
-  if (d?.role === 'view') return next(forbidden('read_only_device', 'This device is view-only. Change it to "can edit" from a device that can edit.'));
+  if (d?.role === 'view') return next(forbidden('read_only_device', 'This device is a viewer. A master device can change that in Devices.'));
+  next();
+};
+
+/**
+ * Requires a master (key holder) device: managing devices, the master password, 2FA, recovery codes and
+ * passkeys. Editors and viewers cannot. Read from the database on every request.
+ */
+export const requireMaster = (ctx) => (req, _res, next) => {
+  if (!req.auth) return next(unauthorized());
+  const d = ctx.db.prepare('SELECT role FROM devices WHERE id = ?').get(req.auth.deviceId);
+  if (d?.role !== 'master') return next(forbidden('master_only', 'Only a master (key holder) device can do this.'));
   next();
 };
 

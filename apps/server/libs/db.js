@@ -102,6 +102,13 @@ const MIGRATIONS = [
   );`,
   // v4: per-device permission. 'edit' (default, the old behaviour) or 'view' (read, reveal and copy only).
   `ALTER TABLE devices ADD COLUMN role TEXT NOT NULL DEFAULT 'edit';`,
+  // v5: 'master' (key holder) level, remote device lock, and the start of the current reveal window
+  // (so it can slide with activity up to a maximum). The oldest approved editing device (the one set up
+  // first) becomes the master, so an existing deployment keeps a device that can manage the others.
+  `ALTER TABLE devices ADD COLUMN locked INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE sessions ADD COLUMN step_up_since INTEGER;
+   UPDATE devices SET role = 'master'
+     WHERE id = (SELECT id FROM devices WHERE status = 'approved' AND role = 'edit' ORDER BY created_at ASC, rowid ASC LIMIT 1);`,
 ];
 
 /**

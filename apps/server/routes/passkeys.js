@@ -1,13 +1,13 @@
 // Passkey management. Adding or removing one is a trust change: step-up required, audited.
 import { Router } from 'express';
-import { validate, clientIp, limiter, requireAuth, requireStepUp, requireEdit } from '../libs/middleware.js';
+import { validate, clientIp, limiter, requireAuth, requireStepUp, requireMaster } from '../libs/middleware.js';
 import * as S from '../functions/schemas.js';
 import { rpFor, listPasskeys, registrationOptions, verifyRegistration, removePasskey } from '../functions/passkeys.js';
 
 export default function passkeyRoutes(ctx) {
   const r = Router();
   const stepUp = requireStepUp(ctx);
-  const edit = requireEdit(ctx);
+  const edit = requireMaster(ctx); // adding or removing a sign-in factor: master devices only
   const regLimit = limiter(ctx.cfg, { windowMs: 15 * 60_000, limit: 20 });
 
   r.use(requireAuth(ctx));

@@ -14,6 +14,7 @@ const view = (d, currentId) => ({
   platform: d.platform,
   status: d.status,
   role: d.role || 'edit',
+  locked: !!d.locked,
   fingerprint: d.fingerprint,
   createdAt: d.created_at,
   approvedAt: d.approved_at,
@@ -64,13 +65,15 @@ export function approveDevice(ctx, id, auth, ip, role = 'edit') {
   return view({ ...d, status: 'approved', role }, auth?.deviceId);
 }
 
-/** Switch a device between 'view' (read, reveal, copy) and 'edit'. Never leaves zero editing devices. */
+const otherMasters = (ctx, id) =>
+  ctx.db.prepare("SELECT COUNT(*) AS n FROM devices WHERE status = 'approved' AND locked = 0 AND role = 'master' AND id <> ?").get(id).n;
+
+/** Set a device's level: 'master' (key holder: manages devices and security), 'edit', or 'view'. Never leaves zero masters. */
 export function setDeviceRole(ctx, id, role, auth, ip) {
   const d = get(ctx, id);
   if (d.status !== 'approved') throw badRequest('not_approved', 'Only approved devices have a permission.');
-  if (role === 'view') {
-    const others = ctx.db.prepare("SELECT COUNT(*) AS n FROM devices WHERE status = 'approved' AND role = 'edit' AND id <> ?").get(id).n;
-    if (!others) throw conflict('last_edit_device', 'At least one device must be able to edit.');
+  if (d.role === 'master' && role !== 'master' && !otherMasters(ctx, id)) {
+    throw conflict('last_master_device', 'At least one device must stay a master (key holder). Make another device a master first.');
   }
   ctx.db.prepare('UPDATE devices SET role = ? WHERE id = ?').run(role, id);
   audit(ctx, 'device_role_changed', { deviceId: auth.deviceId, ip, detail: { device: id, name: d.name, role } });
@@ -97,9 +100,29 @@ export function approveWithToken(ctx, id, { deploymentToken, otp, role = 'edit' 
   return approveDevice(ctx, id, null, ip, role);
 }
 
+/** Lock a device remotely: its sessions end now and it cannot sign in until a master unlocks it. */
+export function lockDevice(ctx, id, auth, ip) {
+  if (id === auth.deviceId) throw forbidden('cannot_lock_self', 'Use Lock or Sign out on this device. Lock others from here.');
+  const d = get(ctx, id);
+  if (d.status !== 'approved') throw badRequest('not_approved', 'Only approved devices can be locked.');
+  if (d.role === 'master' && !otherMasters(ctx, id)) throw conflict('last_master_device', 'The last master device cannot be locked.');
+  ctx.db.prepare('UPDATE devices SET locked = 1 WHERE id = ?').run(id);
+  revokeDeviceSessions(ctx, id);
+  audit(ctx, 'device_locked', { deviceId: auth.deviceId, ip, detail: { device: id, name: d.name } });
+  return view({ ...d, locked: 1 }, auth.deviceId);
+}
+
+export function unlockDevice(ctx, id, auth, ip) {
+  const d = get(ctx, id);
+  ctx.db.prepare('UPDATE devices SET locked = 0 WHERE id = ?').run(id);
+  audit(ctx, 'device_unlocked', { deviceId: auth.deviceId, ip, detail: { device: id, name: d.name } });
+  return view({ ...d, locked: 0 }, auth.deviceId);
+}
+
 export function revokeDevice(ctx, id, auth, ip) {
   if (id === auth.deviceId) throw forbidden('cannot_revoke_self', 'Use "Log out" on this device, or revoke it from another device.');
   const d = get(ctx, id);
+  if (d.role === 'master' && d.status === 'approved' && !otherMasters(ctx, id)) throw conflict('last_master_device', 'The last master device cannot be revoked.');
   ctx.db.prepare("UPDATE devices SET status = 'revoked' WHERE id = ?").run(id);
   revokeDeviceSessions(ctx, id);
   audit(ctx, d.status === 'pending' ? 'device_rejected' : 'device_revoked', { deviceId: auth.deviceId, ip, detail: { revoked: id, name: d.name } });

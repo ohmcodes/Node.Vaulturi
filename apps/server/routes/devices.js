@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { validate, clientIp, limiter, requireAuth, requireStepUp, requireEdit } from '../libs/middleware.js';
+import { validate, clientIp, limiter, requireAuth, requireStepUp, requireMaster } from '../libs/middleware.js';
 import * as S from '../functions/schemas.js';
-import { enrollDevice, deviceStatus, listDevices, approveDevice, approveWithToken, revokeDevice, renameDevice, setDeviceRole } from '../functions/devices.js';
+import { enrollDevice, deviceStatus, listDevices, approveDevice, approveWithToken, revokeDevice, renameDevice, setDeviceRole, lockDevice, unlockDevice } from '../functions/devices.js';
 
 export default function deviceRoutes(ctx) {
   const r = Router();
   const auth = requireAuth(ctx);
   const stepUp = requireStepUp(ctx);
-  const edit = requireEdit(ctx);
+  const master = requireMaster(ctx);
   const enrollLimit = limiter(ctx.cfg, { windowMs: 60 * 60_000, limit: 10 });
   const statusLimit = limiter(ctx.cfg, { windowMs: 60_000, limit: 60 });
   const tokenLimit = limiter(ctx.cfg, { windowMs: 15 * 60_000, limit: 10 });
@@ -26,11 +26,13 @@ export default function deviceRoutes(ctx) {
   });
 
   r.get('/', auth, (req, res) => res.json({ devices: listDevices(ctx, req.auth.deviceId) }));
-  // Trust changes need a device that can edit (view-only devices cannot approve, revoke or change permissions).
-  r.post('/:deviceId/approve', auth, edit, stepUp, id, validate(S.deviceApprove), (req, res) => res.json(approveDevice(ctx, req.valid.deviceId, req.auth, clientIp(req), req.body.role)));
-  r.post('/:deviceId/revoke', auth, edit, stepUp, id, (req, res) => res.json(revokeDevice(ctx, req.valid.deviceId, req.auth, clientIp(req))));
-  r.patch('/:deviceId', auth, edit, id, validate(S.deviceRename), (req, res) => res.json(renameDevice(ctx, req.valid.deviceId, req.body, req.auth)));
-  r.put('/:deviceId/role', auth, edit, stepUp, id, validate(S.deviceRole), (req, res) => res.json(setDeviceRole(ctx, req.valid.deviceId, req.body.role, req.auth, clientIp(req))));
+  // Managing devices is for master (key holder) devices only.
+  r.post('/:deviceId/approve', auth, master, stepUp, id, validate(S.deviceApprove), (req, res) => res.json(approveDevice(ctx, req.valid.deviceId, req.auth, clientIp(req), req.body.role)));
+  r.post('/:deviceId/revoke', auth, master, stepUp, id, (req, res) => res.json(revokeDevice(ctx, req.valid.deviceId, req.auth, clientIp(req))));
+  r.patch('/:deviceId', auth, master, id, validate(S.deviceRename), (req, res) => res.json(renameDevice(ctx, req.valid.deviceId, req.body, req.auth)));
+  r.put('/:deviceId/role', auth, master, stepUp, id, validate(S.deviceRole), (req, res) => res.json(setDeviceRole(ctx, req.valid.deviceId, req.body.role, req.auth, clientIp(req))));
+  r.post('/:deviceId/lock', auth, master, stepUp, id, (req, res) => res.json(lockDevice(ctx, req.valid.deviceId, req.auth, clientIp(req))));
+  r.post('/:deviceId/unlock', auth, master, stepUp, id, (req, res) => res.json(unlockDevice(ctx, req.valid.deviceId, req.auth, clientIp(req))));
 
   return r;
 }

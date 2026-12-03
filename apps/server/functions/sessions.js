@@ -9,8 +9,8 @@ export async function createSession(ctx, deviceId, { stepUp = false } = {}) {
   const refreshToken = randomToken(32);
   const stepUpUntil = stepUp ? now + ctx.cfg.revealWindowMs : 0;
   ctx.db
-    .prepare('INSERT INTO sessions (id, device_id, refresh_hash, created_at, expires_at, step_up_until) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(sid, deviceId, ctx.keys.mac(refreshToken), now, now + ctx.cfg.refreshTtlMs, stepUpUntil);
+    .prepare('INSERT INTO sessions (id, device_id, refresh_hash, created_at, expires_at, step_up_until, step_up_since) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(sid, deviceId, ctx.keys.mac(refreshToken), now, now + ctx.cfg.refreshTtlMs, stepUpUntil, stepUp ? now : null);
   const accessToken = await ctx.tokens.signAccess({ sid, did: deviceId });
   return { sid, accessToken, refreshToken, expiresIn: ctx.cfg.accessTtlSec, revealUntil: stepUpUntil };
 }
@@ -25,9 +25,9 @@ export async function rotateRefresh(ctx, refreshToken, ip) {
     throw unauthorized('refresh_reused');
   }
   const s = ctx.db
-    .prepare('SELECT s.*, d.status FROM sessions s JOIN devices d ON d.id = s.device_id WHERE s.refresh_hash = ?')
+    .prepare('SELECT s.*, d.status, d.locked FROM sessions s JOIN devices d ON d.id = s.device_id WHERE s.refresh_hash = ?')
     .get(h);
-  if (!s || s.revoked_at || s.expires_at < Date.now() || s.status !== 'approved') throw unauthorized('invalid_refresh');
+  if (!s || s.revoked_at || s.expires_at < Date.now() || s.status !== 'approved' || s.locked) throw unauthorized('invalid_refresh');
 
   const next = randomToken(32);
   ctx.db.prepare('INSERT INTO used_refresh (hash, session_id, used_at) VALUES (?, ?, ?)').run(h, s.id, Date.now());
@@ -44,8 +44,24 @@ export function sessionIdForRefresh(ctx, refreshToken) {
 }
 
 export function grantStepUp(ctx, sid) {
-  const until = Date.now() + ctx.cfg.revealWindowMs;
-  ctx.db.prepare('UPDATE sessions SET step_up_until = ? WHERE id = ?').run(until, sid);
+  const now = Date.now();
+  const until = now + ctx.cfg.revealWindowMs;
+  ctx.db.prepare('UPDATE sessions SET step_up_until = ?, step_up_since = ? WHERE id = ?').run(until, now, sid);
+  return until;
+}
+
+/**
+ * Activity keeps an OPEN reveal window open: it slides to a full window from now, but never past
+ * REVEAL_MAX_MINUTES after the 2FA that opened it, and a window that already ended is never revived.
+ * @returns {number} the (possibly unchanged) end of the window, 0 if there is none
+ */
+export function extendStepUp(ctx, sid) {
+  const now = Date.now();
+  const s = ctx.db.prepare('SELECT step_up_until, step_up_since FROM sessions WHERE id = ?').get(sid);
+  if (!s || s.step_up_until <= now) return 0;
+  const since = s.step_up_since || now;
+  const until = Math.max(s.step_up_until, Math.min(now + ctx.cfg.revealWindowMs, since + ctx.cfg.revealMaxMs));
+  if (until !== s.step_up_until) ctx.db.prepare('UPDATE sessions SET step_up_until = ?, step_up_since = ? WHERE id = ?').run(until, since, sid);
   return until;
 }
 

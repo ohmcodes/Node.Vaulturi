@@ -65,8 +65,8 @@ export async function completeSetup(ctx, body, ip) {
       );
     ctx.db
       .prepare(
-        `INSERT INTO devices (id, name, platform, public_jwk, fingerprint, status, created_at, approved_at, last_seen_at, last_ip)
-         VALUES (?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?)`,
+        `INSERT INTO devices (id, name, platform, public_jwk, fingerprint, status, role, created_at, approved_at, last_seen_at, last_ip)
+         VALUES (?, ?, ?, ?, ?, 'approved', 'master', ?, ?, ?, ?)`,
       )
       .run(deviceId, body.device.name, body.device.platform, JSON.stringify(body.device.publicJwk), jwkFingerprint(body.device.publicJwk), now, now, now, ip);
     recoveryCodes = generateRecoveryCodes(ctx);
