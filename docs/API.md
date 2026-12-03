@@ -298,6 +298,7 @@ Each device has `role`: `master` (key holder), `edit` (default for new devices) 
 
 - `POST /api/devices/:deviceId/approve` takes an optional body `{ "role": "view" | "edit" }` (default `edit`); so does `approve-with-token` (levels `view`, `edit`, `master`).
 - `PUT /api/devices/:deviceId/role` body `{ "role": "view" | "edit" | "master" }`. Master + step-up. Audited as `device_role_changed`.
+- `POST /api/devices/me/promote` body `{ "deploymentToken", "otp" }`: the calling device becomes a master (recovery path; rate limited, audited as `device_role_changed` or `device_promote_failed`).
 - `POST /api/devices/:deviceId/lock` and `/unlock`. Master + step-up. Lock ends that device's sessions at once and makes `/api/auth/challenge` and login answer `403 device_locked` until unlocked. A device cannot lock itself. Audited as `device_locked` / `device_unlocked`. `GET /api/devices` includes `locked`.
 - `POST /api/auth/keepalive` (auth, no body): slides an OPEN reveal window forward to a full window from now, never past `REVEAL_MAX_MINUTES` after it opened, and never revives an ended one. Returns `{ "revealUntil": ms }` (`0` if there is no open window).
 
@@ -601,6 +602,8 @@ Step-up required. Response `200`: `{ "ok": true }`. Errors: `404 unknown_passkey
 ### `GET /api/vault/secrets`
 
 Step-up required. Audited as `health_check`. Response `200`: `{ "items": [{ "id": "uuid", "secret": "v1...." }] }` (every live item's encrypted secret part). The client decrypts and checks them in memory.
+
+`GET /api/vault/secrets` also accepts `?for=offline` (the phone refreshing its offline copy; audited as `offline_sync` instead of `health_check`).
 
 ### `POST /api/vault/breach`
 

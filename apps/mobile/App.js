@@ -1,7 +1,9 @@
-// Mobile app state machine: server -> enroll -> (login | quick unlock) -> vault.
+// Mobile app state machine: server -> enroll -> (login | quick unlock | offline) -> vault.
 // Decrypted data lives only in memory. Locking (button, inactivity, background) wipes memory but keeps
 // the session, so the next unlock needs only the 2FA code. Sign-out or a rejected session wipes the
-// sealed record too, and then the master password is needed again. Screenshots are blocked.
+// sealed record (and the offline copy) too, and then the master password is needed again.
+// Optional offline mode: an encrypted, read-only copy opened with master password + Secret Key
+// (see libs/offline.js). Screenshots are blocked.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,11 +11,13 @@ import { StatusBar } from 'expo-status-bar';
 import * as ScreenCapture from 'expo-screen-capture';
 import { decryptJSON, encryptJSON, aad, b64u, randomBytes } from '@vaulturi/crypto';
 import { splitFields } from '@vaulturi/shared';
-import { GET, POST, PUT, DEL, setBaseUrl, setAccessToken, getAccessToken, getBaseUrl, setApiHandlers } from './libs/api';
+import { GET, POST, PUT, DEL, setBaseUrl, setAccessToken, getAccessToken, getBaseUrl, setApiHandlers, isNetworkError } from './libs/api';
 import { getServer, saveServer, getDevice, saveRefreshToken, getRefreshToken } from './libs/storage';
 import { getQuick, clearQuick } from './libs/quick';
+import { getPrefs, savePrefs, readCache, writeCache, wipeCache, offlineAvailable } from './libs/offline';
 import { ServerScreen, EnrollScreen, LoginScreen, QuickScreen } from './screens/Auth';
 import { VaultList, ItemDetail, copySecret } from './screens/Vault';
+import OfflineScreen from './screens/Offline';
 import Editor from './screens/Editor';
 import Settings from './screens/Settings';
 import { s, C, Btn, Header, StepUpModal } from './screens/common';
@@ -34,13 +38,14 @@ const mmss = (ms) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-/** Bottom bar: reveal countdown, settings, Lock, Sign out. Extra bottom padding keeps it clear of Android's own buttons. */
-function Footer({ revealLeft, onHide, onSettings, onLock, onSignOut }) {
+/** Bottom bar: reveal countdown (or offline state), settings, Lock, Sign out. Extra bottom padding keeps it clear of Android's own buttons. */
+function Footer({ offline, revealLeft, onHide, onGoOnline, onSettings, onLock, onSignOut }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 + insets.bottom, backgroundColor: C.panel, borderTopColor: C.line, borderTopWidth: 1 }}>
-      <Text style={[s.muted, { flex: 1 }]} numberOfLines={1}>{revealLeft > 0 ? `👁 ${mmss(revealLeft)}` : '🔒 Secrets hidden'}</Text>
-      {revealLeft > 0 && <Btn small title="Hide" onPress={onHide} />}
+      <Text style={[s.muted, { flex: 1 }]} numberOfLines={1}>{offline ? '📴 Offline' : revealLeft > 0 ? `👁 ${mmss(revealLeft)}` : '🔒 Secrets hidden'}</Text>
+      {offline && <Btn small title="Go online" onPress={onGoOnline} />}
+      {!offline && revealLeft > 0 && <Btn small title="Hide" onPress={onHide} />}
       <Btn small title="⚙" onPress={onSettings} />
       <Btn small title="Lock" onPress={onLock} />
       <Btn small title="Sign out" onPress={onSignOut} />
@@ -57,7 +62,7 @@ export default function App() {
 }
 
 function Main() {
-  const [phase, setPhase] = useState('boot'); // boot | server | enroll | login | quick | vault
+  const [phase, setPhase] = useState('boot'); // boot | server | enroll | login | quick | offline | vault
   const [appName, setAppName] = useState('Vaulturi');
   const [device, setDevice] = useState(null);
   const [items, setItems] = useState([]);
@@ -71,16 +76,33 @@ function Main() {
   const [stepUp, setStepUp] = useState(null);
   const [clip, setClip] = useState(null);
   const [lockReason, setLockReason] = useState('');
+  // offline mode
+  const [offlineMode, setOfflineMode] = useState(false); // this session runs from the offline copy
+  const [offlineSecrets, setOfflineSecrets] = useState(null);
+  const [offlineSavedAt, setOfflineSavedAt] = useState(0);
+  const [offlineReady, setOfflineReady] = useState(false); // a usable offline copy exists
+  const [prefs, setPrefs] = useState({ enabled: false, maxAgeDays: 3, allowReveal: false });
+  const [serverMaxDays, setServerMaxDays] = useState(7);
+  const [cacheInfo, setCacheInfo] = useState(null);
+
   const key = useRef(null);
   const ws = useRef(null);
   const bgAt = useRef(0);
   const lastActive = useRef(Date.now());
   const revealRef = useRef(0);
   const lastKeep = useRef(0);
-  const canEdit = role !== 'view';
+  const rowsRef = useRef([]); // item rows as the server sent them (ciphertext), for the offline copy
+  const vaultRef = useRef(null); // { kdf, wrappedVaultKey }
+  const settingsCtRef = useRef(null);
+  const maxDaysRef = useRef(7);
+  const roleRef = useRef('edit');
+  const offlineModeRef = useRef(false);
+  offlineModeRef.current = offlineMode;
+  const canEdit = !offlineMode && role !== 'view';
 
   useEffect(() => {
     ScreenCapture.preventScreenCaptureAsync().catch(() => {});
+    getPrefs().then(setPrefs);
   }, []);
 
   const afterAuthPhase = useCallback(async () => {
@@ -88,20 +110,43 @@ function Main() {
     return q && rt ? 'quick' : 'login'; // a live session with a sealed key: 2FA only
   }, []);
 
+  const refreshCacheInfo = useCallback(async () => {
+    const c = await readCache();
+    setCacheInfo(c ? { savedAt: c.savedAt, count: c.items.length } : null);
+  }, []);
+
   const boot = useCallback(async () => {
     const srv = await getServer();
     if (!srv?.serverUrl) return setPhase('server');
     setBaseUrl(srv.serverUrl);
-    GET('/api/setup/status').then((st) => st?.appName && setAppName(st.appName)).catch(() => {});
     const d = await getDevice();
     setDevice(d);
+    let reachable = true;
+    try {
+      const st = await GET('/api/setup/status');
+      if (st?.appName) setAppName(st.appName);
+    } catch (e) {
+      reachable = !isNetworkError(e);
+    }
     if (!d || d.status !== 'approved') return setPhase('enroll');
+    if (!reachable) {
+      const o = await offlineAvailable();
+      if (o.ok) {
+        setLockReason('No connection to your vault.');
+        return setPhase('offline');
+      }
+    }
     setPhase(await afterAuthPhase());
   }, [afterAuthPhase]);
   useEffect(() => { boot(); }, [boot]);
 
-  // hard = end the session (sign out / rejected / revoked): master password needed next time.
-  // soft = lock: forget everything in memory, keep the session, 2FA only next time.
+  // Is there a usable offline copy to offer on the sign-in screens?
+  useEffect(() => {
+    if (['login', 'quick', 'offline'].includes(phase)) offlineAvailable().then((o) => setOfflineReady(o.ok));
+  }, [phase]);
+
+  // hard = end the session (sign out / rejected / revoked / locked by a master): master password needed
+  // next time and the offline copy is deleted. soft = lock: forget everything in memory, keep the session.
   const lock = useCallback(async (reason = '', { hard = false } = {}) => {
     ws.current?.close();
     ws.current = null;
@@ -111,6 +156,8 @@ function Main() {
       if (rt || getAccessToken()) await POST('/api/auth/logout', rt ? { refreshToken: rt } : {}, { retry: false }).catch(() => {});
       await saveRefreshToken(null);
       await clearQuick().catch(() => {});
+      await wipeCache();
+      setCacheInfo(null);
     }
     setAccessToken(null);
     setItems([]);
@@ -120,7 +167,10 @@ function Main() {
     setRevealUntil(0);
     setClip(null);
     setLockReason(reason);
-    const next = hard ? 'login' : await afterAuthPhase();
+    setOfflineSecrets(null);
+    const wasOffline = offlineModeRef.current;
+    setOfflineMode(false);
+    const next = hard ? 'login' : wasOffline ? 'offline' : await afterAuthPhase();
     setPhase((p) => (p === 'vault' ? next : p));
   }, [afterAuthPhase]);
 
@@ -142,12 +192,13 @@ function Main() {
     }, 1000);
     return () => clearInterval(t);
   }, [lock, settings.autoLockMinutes]);
+
   revealRef.current = revealUntil;
   const markActive = () => {
     const t = Date.now();
     lastActive.current = t;
     // Activity also keeps an OPEN reveal window open (the countdown), server-side, at most every 20 s.
-    if (revealRef.current > t && t - lastKeep.current > 20_000) {
+    if (!offlineModeRef.current && revealRef.current > t && t - lastKeep.current > 20_000) {
       lastKeep.current = t;
       POST('/api/auth/keepalive').then((r) => setRevealUntil(r.revealUntil || 0)).catch(() => {});
     }
@@ -171,14 +222,35 @@ function Main() {
     setApiHandlers({ stepUp: requestStepUp, unauthorized: () => lock('Session ended. Sign in again.', { hard: true }) });
   }, [requestStepUp, lock]);
 
+  // ---- offline copy: refresh it from what the server just sent ----
+  const syncOffline = useCallback(async (p) => {
+    const pr = p || prefs;
+    if (!pr.enabled || !maxDaysRef.current || !vaultRef.current || offlineModeRef.current) return;
+    try {
+      let secrets = null;
+      if (pr.allowReveal && revealRef.current > Date.now()) {
+        // Needs an open reveal window (right after unlocking there is one); never prompts for 2FA here.
+        const r = await GET('/api/vault/secrets?for=offline', { retry: false }).catch(() => null);
+        if (r) secrets = Object.fromEntries(r.items.map((i) => [i.id, i.secret]));
+      }
+      await writeCache({
+        serverUrl: getBaseUrl(), appName, role: roleRef.current, offlineMaxDays: maxDaysRef.current,
+        vault: vaultRef.current, rows: rowsRef.current, settingsCt: settingsCtRef.current, secrets,
+      });
+      await refreshCacheInfo();
+    } catch { /* the offline copy is best effort */ }
+  }, [prefs, appName, refreshCacheInfo]);
+
   const loadItems = useCallback(async () => {
     const { items: rows } = await GET('/api/items');
+    rowsRef.current = rows;
     const out = [];
     for (const r of rows) {
       try { out.push({ ...r, meta: await decryptJSON(key.current, r.meta, aad.itemMeta(r.id)) }); } catch { /* skip unreadable */ }
     }
     setItems(out);
-  }, []);
+    syncOffline();
+  }, [syncOffline]);
 
   const connectSocket = useCallback(() => {
     const url = getBaseUrl().replace(/^http/, 'ws') + '/ws';
@@ -195,9 +267,73 @@ function Main() {
         } catch { /* ignore */ }
       }
     };
-    sock.onclose = (e) => { if (key.current && e.code !== 4003) setTimeout(() => key.current && connectSocket(), 3000); };
+    sock.onclose = (e) => { if (key.current && e.code !== 4003 && !offlineModeRef.current) setTimeout(() => key.current && connectSocket(), 3000); };
     ws.current = sock;
   }, [loadItems, lock]);
+
+  const onUnlocked = async ({ key: k, revealUntil: ru, vault }) => {
+    key.current = k;
+    lastActive.current = Date.now();
+    setOfflineMode(false);
+    setRevealUntil(ru);
+    revealRef.current = ru;
+    if (vault) vaultRef.current = vault;
+    try {
+      const a = await GET('/api/vault/account');
+      setRole(a.role || 'edit');
+      roleRef.current = a.role || 'edit';
+      if (a.appName) setAppName(a.appName);
+      maxDaysRef.current = a.offlineMaxDays ?? 7;
+      setServerMaxDays(maxDaysRef.current);
+    } catch { /* keep defaults */ }
+    try {
+      const { settings: ct } = await GET('/api/vault/settings');
+      settingsCtRef.current = ct || null;
+      if (ct) {
+        const v = await decryptJSON(k, ct, aad.settings());
+        setSettings((cur) => ({ ...cur, ...v }));
+      }
+    } catch { /* defaults */ }
+    await loadItems();
+    refreshCacheInfo();
+    connectSocket();
+    setPhase('vault');
+  };
+
+  // Open the offline copy: items come from the saved ciphertext, nothing from the network.
+  const onOfflineUnlocked = async ({ key: k, cache }) => {
+    key.current = k;
+    lastActive.current = Date.now();
+    const out = [];
+    for (const r of cache.items) {
+      try { out.push({ ...r, meta: await decryptJSON(k, r.meta, aad.itemMeta(r.id)) }); } catch { /* skip */ }
+    }
+    if (cache.settingsCt) {
+      try {
+        const st = await decryptJSON(k, cache.settingsCt, aad.settings());
+        setSettings((cur) => ({ ...cur, ...st }));
+      } catch { /* defaults */ }
+    }
+    setItems(out);
+    setRole(cache.role || 'edit');
+    if (cache.appName) setAppName(cache.appName);
+    setOfflineSecrets(cache.secrets || null);
+    setOfflineSavedAt(cache.savedAt);
+    setRevealUntil(0);
+    setOfflineMode(true);
+    setPhase('vault');
+  };
+
+  const goOnline = async () => {
+    key.current = null;
+    setItems([]);
+    setOpen(null);
+    setShowSettings(false);
+    setOfflineMode(false);
+    setOfflineSecrets(null);
+    setLockReason('');
+    await boot();
+  };
 
   const changeServer = async (raw) => {
     let u;
@@ -208,7 +344,7 @@ function Main() {
     let st;
     try { st = await GET('/api/setup/status'); } catch { setBaseUrl(old); throw new Error('Cannot reach that server.'); }
     if (!st?.initialized) { setBaseUrl(old); throw new Error('That server has not been set up yet. Finish setup in a browser first.'); }
-    setBaseUrl(old); // end the session on the OLD server first
+    setBaseUrl(old); // end the session on the OLD server first (this also deletes the offline copy)
     await lock('Server address changed. Sign in again.', { hard: true });
     setBaseUrl(u.origin);
     await saveServer({ serverUrl: u.origin });
@@ -217,29 +353,18 @@ function Main() {
     boot();
   };
 
-  const onUnlocked = async ({ key: k, revealUntil: ru }) => {
-    key.current = k;
-    lastActive.current = Date.now();
-    setRevealUntil(ru);
-    await loadItems();
-    try {
-      const { settings: ct } = await GET('/api/vault/settings');
-      if (ct) {
-        const v = await decryptJSON(k, ct, aad.settings());
-        setSettings((cur) => ({ ...cur, ...v }));
-      }
-    } catch { /* defaults */ }
-    GET('/api/vault/account').then((a) => { setRole(a.role || 'edit'); if (a.appName) setAppName(a.appName); }).catch(() => {});
-    connectSocket();
-    setPhase('vault');
-  };
-
   const reveal = async (id) => {
+    if (offlineModeRef.current) {
+      const ct = offlineSecrets?.[id];
+      if (!ct) throw new Error('Secrets are not stored offline. Connect to the internet to reveal them.');
+      return decryptJSON(key.current, ct, aad.itemSecret(id));
+    }
     const { secret } = await GET(`/api/items/${id}/secret`);
     return decryptJSON(key.current, secret, aad.itemSecret(id));
   };
 
   const sendClip = async (text) => {
+    if (offlineModeRef.current) return;
     const id = b64u(randomBytes(12));
     const ct = await encryptJSON(key.current, { text: String(text), sentAt: Date.now() }, aad.clip(id));
     ws.current?.send(JSON.stringify({ type: 'clip', id, ct }));
@@ -282,13 +407,26 @@ function Main() {
     setOpen(null);
   };
 
+  // ---- offline preferences (Settings) ----
+  const onOfflinePrefs = async (p) => {
+    await savePrefs(p);
+    setPrefs(p);
+    if (!p.enabled) {
+      await wipeCache();
+      setCacheInfo(null);
+    } else if (!offlineModeRef.current) {
+      await syncOffline(p); // online: make (or trim) the copy right away
+    }
+  };
+
   let body = null;
   let header = null;
   if (phase === 'boot') body = <Text style={[s.muted, { padding: 24 }]}>Loading...</Text>;
   else if (phase === 'server') body = <ServerScreen onSaved={boot} />;
   else if (phase === 'enroll') body = <EnrollScreen device={device} onChanged={boot} />;
-  else if (phase === 'login') body = <LoginScreen device={device} reason={lockReason} onUnlocked={onUnlocked} />;
-  else if (phase === 'quick') body = <QuickScreen device={device} reason={lockReason} onUnlocked={onUnlocked} onFullLogin={(r) => { setLockReason(r); setPhase('login'); }} />;
+  else if (phase === 'login') body = <LoginScreen device={device} reason={lockReason} onUnlocked={onUnlocked} offlineReady={offlineReady} onOffline={() => setPhase('offline')} />;
+  else if (phase === 'quick') body = <QuickScreen device={device} reason={lockReason} onUnlocked={onUnlocked} onFullLogin={(r) => { setLockReason(r); setPhase('login'); }} offlineReady={offlineReady} onOffline={() => setPhase('offline')} />;
+  else if (phase === 'offline') body = <OfflineScreen device={device} reason={lockReason} onUnlocked={onOfflineUnlocked} onTryOnline={goOnline} />;
   else if (showSettings) {
     body = (
       <Settings
@@ -296,9 +434,11 @@ function Main() {
         appName={appName}
         device={device}
         role={role}
+        online={!offlineMode}
         onChangeServer={changeServer}
         onBack={() => setShowSettings(false)}
         onSignOut={() => lock('Signed out.', { hard: true })}
+        offline={{ prefs, serverMaxDays, info: cacheInfo, onPrefs: onOfflinePrefs, onSyncNow: () => syncOffline(), onWipe: async () => { await wipeCache(); setCacheInfo(null); } }}
       />
     );
   } else if (editing) {
@@ -325,7 +465,7 @@ function Main() {
         canEdit={canEdit}
         onEdit={(secret) => openEditor(current, secret)}
         onDelete={() => deleteItem(current.id)}
-        onCopied={(itemId, field) => POST('/api/vault/audit/event', { event: 'copy', itemId, field }).catch(() => {})}
+        onCopied={(itemId, field) => !offlineMode && POST('/api/vault/audit/event', { event: 'copy', itemId, field }).catch(() => {})}
       />
     );
   } else {
@@ -334,9 +474,18 @@ function Main() {
         {canEdit && <Btn small primary title="+ New" onPress={() => setEditing({})} />}
       </Header>
     );
-    body = <VaultList items={items} customCategories={settings.customCategories} onOpen={setOpen} />;
+    body = (
+      <View style={{ flex: 1 }}>
+        {offlineMode && (
+          <View style={{ backgroundColor: C.panel2, paddingHorizontal: 16, paddingVertical: 8, borderBottomColor: C.line, borderBottomWidth: 1 }}>
+            <Text style={[s.muted, { color: C.warn }]}>📴 Offline, read-only. Copy from {new Date(offlineSavedAt).toLocaleString()}.{offlineSecrets ? '' : ' Secrets are not stored offline.'}</Text>
+          </View>
+        )}
+        <VaultList items={items} customCategories={settings.customCategories} onOpen={setOpen} />
+      </View>
+    );
   }
-  if (!header && ['boot', 'server', 'enroll', 'login', 'quick'].includes(phase)) header = <Header title={appName} />;
+  if (!header && ['boot', 'server', 'enroll', 'login', 'quick', 'offline'].includes(phase)) header = <Header title={appName} />;
 
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right', 'bottom']}>
@@ -346,8 +495,10 @@ function Main() {
         <View style={{ flex: 1 }}>{body}</View>
         {phase === 'vault' && !editing && !showSettings && (
           <Footer
+            offline={offlineMode}
             revealLeft={revealUntil - now}
             onHide={async () => { await POST('/api/auth/step-down').catch(() => {}); setRevealUntil(0); }}
+            onGoOnline={goOnline}
             onSettings={() => setShowSettings(true)}
             onLock={() => lock('')}
             onSignOut={() => lock('Signed out.', { hard: true })}

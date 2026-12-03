@@ -1,13 +1,15 @@
 // Phone settings: server address, Secret Key holder mode, and this device's level.
 import { useEffect, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
+import { Pressable } from 'react-native';
 import { s, C, Btn, Field, Input, Header } from './common';
+import { DAY_CHOICES } from '../libs/offline';
 import { getProfile, saveProfile } from '../libs/storage';
 
-const LEVEL = { master: 'Master (key holder)', edit: 'Can edit', view: 'Viewer' };
+const LEVEL = { master: '🔑 Master (key holder)', edit: '✏️ Can edit', view: '👁 Viewer' };
 const SK = /^VK1-[A-Z0-9-]{20,}$/;
 
-export default function Settings({ serverUrl, appName, device, role, onChangeServer, onBack, onSignOut }) {
+export default function Settings({ serverUrl, appName, device, role, onChangeServer, onBack, onSignOut, online, offline }) {
   const [url, setUrl] = useState(serverUrl);
   const [urlErr, setUrlErr] = useState('');
   const [urlBusy, setUrlBusy] = useState(false);
@@ -84,15 +86,77 @@ export default function Settings({ serverUrl, appName, device, role, onChangeSer
           {!!note && <Text style={[s.muted, { color: C.accent }]}>{note}</Text>}
         </View>
 
+        {offline && <OfflineCard {...offline} online={online} />}
+
         <View style={s.card}>
           <Text style={s.h2}>This device</Text>
           <Text style={s.muted}>Name: {device?.name}</Text>
-          <Text style={s.muted}>Level: {LEVEL[role] || role}. A master device sets this in Devices.</Text>
+          <Text style={s.text}>Level: {LEVEL[role] || role}</Text>
+          <Text style={s.muted}>A master device sets this in Devices.</Text>
           <Text style={s.muted}>Server: {appName} at {serverUrl}</Text>
         </View>
 
         <Btn title="Sign out" onPress={onSignOut} />
       </ScrollView>
+    </View>
+  );
+}
+
+function Chip({ label, on, onPress }) {
+  return (
+    <Pressable onPress={onPress} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? C.accent : C.line, backgroundColor: on ? C.panel2 : 'transparent' }}>
+      <Text style={{ color: on ? C.accent : C.text, fontSize: 13 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Preferences for the optional offline copy. */
+function OfflineCard({ prefs, serverMaxDays, info, online, onPrefs, onSyncNow, onWipe }) {
+  const [busy, setBusy] = useState(false);
+  const off = serverMaxDays === 0;
+  const days = DAY_CHOICES.filter((d) => d <= (serverMaxDays || 7));
+  const run = async (fn) => { setBusy(true); try { await fn(); } finally { setBusy(false); } };
+  return (
+    <View style={s.card}>
+      <Text style={s.h2}>📴 Offline access</Text>
+      <Text style={s.muted}>
+        Keep an encrypted, read-only copy of your vault on this phone for when there is no internet. It holds only data your server already keeps encrypted.
+        To open it offline you type your master password{' '}and Secret Key (the 2FA code cannot be checked without internet). 10 wrong tries delete it, signing out deletes it, and so does a master device locking or revoking this phone.
+      </Text>
+      {off ? (
+        <Text style={s.error}>Your server turned offline copies off.</Text>
+      ) : (
+        <>
+          <View style={s.row}>
+            <Switch value={prefs.enabled} onValueChange={(v) => run(() => onPrefs({ ...prefs, enabled: v }))} disabled={busy} />
+            <Text style={[s.text, { flex: 1 }]}>{prefs.enabled ? 'Offline copy is on' : 'Offline copy is off'}</Text>
+          </View>
+          {prefs.enabled && (
+            <>
+              <Field label="Delete the copy after this many days without syncing">
+                <View style={[s.row, { flexWrap: 'wrap' }]}>
+                  {days.map((d) => <Chip key={d} label={`${d} ${d === 1 ? 'day' : 'days'}`} on={Math.min(prefs.maxAgeDays, serverMaxDays || 7) === d} onPress={() => onPrefs({ ...prefs, maxAgeDays: d })} />)}
+                </View>
+                <Text style={s.muted}>Your server allows at most {serverMaxDays || 7} days.</Text>
+              </Field>
+              <View style={s.row}>
+                <Switch value={prefs.allowReveal} onValueChange={(v) => run(() => onPrefs({ ...prefs, allowReveal: v }))} disabled={busy} />
+                <Text style={[s.text, { flex: 1 }]}>Also store secrets, so I can reveal them offline</Text>
+              </View>
+              <Text style={s.muted}>
+                {prefs.allowReveal
+                  ? 'Secrets are stored encrypted too. Offline reveals need no 2FA code (it cannot be checked offline), so anyone who knows your master password and Secret Key and holds this phone could read them. Leave this off for titles and usernames only.'
+                  : 'Off: offline you see titles, usernames and other non-secret fields. Passwords and keys need a connection.'}
+              </Text>
+              <Text style={s.muted}>{info ? `Last synced ${new Date(info.savedAt).toLocaleString()} · ${info.count} items` : 'Not synced yet. It is created the next time you sign in online.'}</Text>
+              <View style={s.row}>
+                <Btn small title={busy ? 'Syncing...' : 'Sync now'} disabled={busy || !online} onPress={() => run(onSyncNow)} />
+                <Btn small danger title="Delete offline copy" disabled={busy || !info} onPress={() => run(onWipe)} />
+              </View>
+            </>
+          )}
+        </>
+      )}
     </View>
   );
 }

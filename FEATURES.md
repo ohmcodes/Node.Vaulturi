@@ -98,7 +98,9 @@ Status key: `[x]` done, `[ ]` planned or not yet done. Mobile items are marked "
 - [x] Device levels: Master (key holder), Can edit, Viewer, enforced by the server; masters can lock, unlock, revoke and re-level other devices
 - [x] Reveal countdown slides with activity (capped)
 - [x] Mobile settings: server address, Secret Key holder mode
-- [ ] Offline read-only mode on the phone (see docs/GUIDELINE.md for the plan)
+- [x] Offline read-only mode on the phone: encrypted copy, offline unlock with master password + Secret Key, preferences in Settings (code complete, untested on a device)
+- [x] Become a master with the deployment token + 2FA, or from the server with `npm run devices`
+- [x] Master / Editor / Viewer label on every device
 - [ ] Biometric quick unlock (phase 2)
 - [x] Android release APK builds (arm64, `deploy/scripts/build-android.ps1`; untested on a device)
 - [ ] iOS build and a run on a real Android device

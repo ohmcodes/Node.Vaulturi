@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added (offline, masters)
+
+- **Offline mode on the phone (optional, read-only).** Settings, Offline access: keep an encrypted copy of your vault on the phone, choose how many days it may go without a sync (1, 3, 7, 14 or 30, never above the server's `OFFLINE_MAX_DAYS`, default 7; `0` turns offline copies off server-wide) and whether secrets are stored too. With no internet the sign-in screens offer "Open the offline copy": you type the master password (and Secret Key unless this phone remembers it) and the key is derived on the phone, so nothing needs the server. 10 wrong attempts delete the copy (a delay starts after 5), the copy expires after your chosen number of days, and sign-out, a revoked or locked device, and changing the server address delete it. Offline reveals need no 2FA code (it cannot be checked offline), so they are a separate opt-in that is off by default. The copy contains only ciphertext the server already stores, plus the KDF salt and the wrapped vault key. The secret parts are refreshed with `GET /api/vault/secrets?for=offline` (audited as `offline_sync`) while the reveal window opened by unlocking is still open.
+- **Master recovery:** a device that is not a master can become one with the deployment token + a current 2FA code (Devices, "Make this device a master"; `POST /api/devices/me/promote`), or the server operator can run `docker compose exec vaulturi node apps/server/bin/devices.js set <name> master` (`npm run devices`; also `list` and `unlock`). Every device now shows a Master / Editor / Viewer label in Devices and Settings.
+
 ### Changed
 
 - **Device levels are now Master (key holder), Can edit and Viewer.** Masters do everything, including approving, locking, revoking and re-levelling devices and changing the master password, 2FA, recovery codes and passkeys. Editors change items, import and preferences but not security or devices. Viewers read, reveal with 2FA and copy. Pick a level when approving a device and change it any time in Devices (masters only; at least one master must always remain). The device set up first becomes the master; on upgrade the oldest approved editing device is made master and the others stay editors (promote more in Devices).

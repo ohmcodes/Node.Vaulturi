@@ -112,6 +112,29 @@ export function lockDevice(ctx, id, auth, ip) {
   return view({ ...d, locked: 1 }, auth.deviceId);
 }
 
+/**
+ * Recovery path when no master device is at hand (for example after an upgrade, or a lost master): the
+ * calling device becomes a master with the deployment token + a current 2FA code. Same proof as
+ * approving a device with the token, so it grants nothing new to whoever holds both.
+ */
+export function promoteSelf(ctx, auth, { deploymentToken, otp }, ip) {
+  if (!checkDeploymentToken(ctx, deploymentToken)) {
+    audit(ctx, 'device_promote_failed', { deviceId: auth.deviceId, ip, detail: { stage: 'token' } });
+    throw unauthorized('invalid_credentials');
+  }
+  assertNotLocked(ctx);
+  if (!checkOwnerTotp(ctx, otp)) {
+    recordFailure(ctx);
+    audit(ctx, 'device_promote_failed', { deviceId: auth.deviceId, ip, detail: { stage: 'otp' } });
+    throw unauthorized('invalid_credentials');
+  }
+  resetFailures(ctx);
+  const d = get(ctx, auth.deviceId);
+  ctx.db.prepare("UPDATE devices SET role = 'master' WHERE id = ?").run(auth.deviceId);
+  audit(ctx, 'device_role_changed', { deviceId: auth.deviceId, ip, detail: { device: auth.deviceId, name: d.name, role: 'master', via: 'deployment_token' } });
+  return view({ ...d, role: 'master' }, auth.deviceId);
+}
+
 export function unlockDevice(ctx, id, auth, ip) {
   const d = get(ctx, id);
   ctx.db.prepare('UPDATE devices SET locked = 0 WHERE id = ?').run(id);

@@ -163,3 +163,40 @@ test('reveal window: activity slides an open window, up to a maximum, and never 
   assert.equal((await get(srv.http, '/api/vault/account', token)).body.revealUntil <= Date.now(), true);
   assert.equal((await post(srv.http, '/api/auth/keepalive', {})).status, 401, 'auth required');
 });
+
+test('master recovery: any device can become a master with the deployment token + 2FA', async () => {
+  const { srv, owner, deviceToken, phone } = await withDevice('view');
+  const bad = await post(srv.http, '/api/devices/me/promote', { deploymentToken: 'x'.repeat(43), otp: totpNow(owner.totpSecret, 0) }, deviceToken);
+  assert.equal(bad.status, 401);
+  advance(30_000);
+  const wrongOtp = await post(srv.http, '/api/devices/me/promote', { deploymentToken: srv.cfg.deploymentToken, otp: '000000' }, deviceToken);
+  assert.equal(wrongOtp.status, 401);
+  advance(30_000);
+  const ok = await post(srv.http, '/api/devices/me/promote', { deploymentToken: srv.cfg.deploymentToken, otp: totpNow(owner.totpSecret, 0) }, deviceToken);
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.role, 'master');
+  assert.equal((await get(srv.http, '/api/vault/account', deviceToken)).body.role, 'master');
+  assert.equal((await post(srv.http, '/api/vault/account/recovery-codes', {}, deviceToken)).status, 200, 'it can now manage security');
+  assert.equal((await post(srv.http, '/api/devices/me/promote', {}, deviceToken)).status, 400);
+  const ev = srv.ctx.db.prepare("SELECT event FROM audit WHERE event IN ('device_promote_failed','device_role_changed')").all().map((r) => r.event);
+  assert.equal(ev.filter((e) => e === 'device_promote_failed').length, 2);
+  assert.ok(ev.includes('device_role_changed'));
+  assert.ok(phone);
+});
+
+test('offline policy: the server reports the maximum age and labels the bulk secret sync', async () => {
+  const srv = await makeServer({ OFFLINE_MAX_DAYS: '3' });
+  const owner = await setupOwner(srv);
+  const token = owner.session.accessToken;
+  assert.equal((await get(srv.http, '/api/vault/account', token)).body.offlineMaxDays, 3);
+  assert.equal((await get(srv.http, '/api/vault/secrets?for=offline', token)).status, 200);
+  assert.equal((await get(srv.http, '/api/vault/secrets', token)).status, 200);
+  const ev = srv.ctx.db.prepare("SELECT event FROM audit WHERE event IN ('offline_sync','health_check')").all().map((r) => r.event);
+  assert.deepEqual(ev, ['offline_sync', 'health_check']);
+
+  const off = await makeServer({ OFFLINE_MAX_DAYS: '0' });
+  const o2 = await setupOwner(off);
+  assert.equal((await get(off.http, '/api/vault/account', o2.session.accessToken)).body.offlineMaxDays, 0);
+  await get(off.http, '/api/vault/secrets?for=offline', o2.session.accessToken);
+  assert.equal(off.ctx.db.prepare("SELECT COUNT(*) AS n FROM audit WHERE event = 'offline_sync'").get().n, 0, 'disabled: logged as a normal read');
+});

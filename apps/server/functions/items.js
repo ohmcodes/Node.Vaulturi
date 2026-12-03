@@ -91,9 +91,9 @@ export function exportVault(ctx, auth, ip) {
 }
 
 /** Every live item's encrypted secret part, for the client-side password health check. */
-export function allSecrets(ctx, auth, ip) {
+export function allSecrets(ctx, auth, ip, purpose = 'health') {
   const rows = ctx.db.prepare('SELECT id, secret_ct FROM items WHERE deleted_at IS NULL').all();
-  audit(ctx, 'health_check', { deviceId: auth.deviceId, ip, detail: { count: rows.length } });
+  audit(ctx, purpose === 'offline' ? 'offline_sync' : 'health_check', { deviceId: auth.deviceId, ip, detail: { count: rows.length } });
   return { items: rows.map((r) => ({ id: r.id, secret: r.secret_ct })) };
 }
 
