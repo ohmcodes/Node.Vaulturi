@@ -99,12 +99,15 @@ registered only in the desktop app and must never cache `/api` or `/ws`.
 Two uses, kept separate on purpose. (1) *Instead of the 2FA code*: a device-key signature over a server
 nonce, with the key behind the fingerprint. It reuses the device identity we already have, so the server
 needs no new secret; a master decides per phone because it lowers the bar from "a code from another app"
-to "this phone + a finger". It is accepted only for step-up and quick unlock, never for login: the master
-password and Secret Key protect the data if the server is stolen and must stay mandatory for new
-sessions. (2) *Instead of the master password for the offline copy*: a random key lives behind the
+to "this phone + a finger". It is accepted for step-up, quick unlock and (owner's decision, for
+convenience) as sign-in: the phone keeps the `authKey` and a vault-key seal behind the fingerprint, never
+the master password or Secret Key, and the server still needs the `authKey`. The encryption at rest on
+the server is unchanged. A user's own Sign out keeps this material; anything taken away from outside
+(revoke, lock, session revoked, server change, switch off, changed password) deletes it. All refresh
+calls on the phone must go through the single-flight `refresh()`. (2) *Instead of the master password for the offline copy*: a random key lives behind the
 fingerprint and the vault key is sealed with it at a full sign-in (the only time we have the derived key).
 Rules: a biometric message must keep its own prefix (`vaulturi-biometric/v1`), challenges are single use,
-and every hard lock wipes the offline fingerprint material.
+and every revoking path wipes the fingerprint material.
 
 ### Why are device levels enforced in `requireEdit` / `requireMaster` and not in the token?
 A role change must apply immediately, including to sessions that already exist. The middleware reads

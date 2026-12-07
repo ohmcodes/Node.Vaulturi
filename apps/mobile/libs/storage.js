@@ -40,7 +40,12 @@ export const saveOfflinePrefs = (p) => setJson('vt.offline.prefs', p);
 export const getOfflineFails = () => getJson('vt.offline.fails');
 export const saveOfflineFails = (f) => setJson('vt.offline.fails', f);
 
-/** Fingerprint preferences: { unlock, offline }. unlock = fingerprint instead of the 2FA code; offline = fingerprint opens the offline copy. */
+/** { sealed, at }: for fingerprint sign-in (the rest of it lives behind the fingerprint). */
+export const getBioSignin = () => getJson('vt.bio.signin.sealed');
+export const saveBioSignin = (v) => setJson('vt.bio.signin.sealed', v);
+export const clearBioSignin = () => del('vt.bio.signin.sealed');
+
+/** Fingerprint preferences: { unlock, offline }. unlock = fingerprint to unlock and sign in; offline = fingerprint opens the offline copy. */
 export const getBioPrefs = async () => ({ unlock: false, offline: false, ...((await getJson('vt.bio.prefs')) || {}) });
 export const saveBioPrefs = (p) => setJson('vt.bio.prefs', p);
 /** { sealed, at }: the vault key encrypted with a key that lives behind the fingerprint. */

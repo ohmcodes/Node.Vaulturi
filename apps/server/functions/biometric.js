@@ -1,7 +1,7 @@
 // Fingerprint unlock for phones: instead of a 2FA code, the phone signs a fresh server nonce with its
 // device key, which it keeps behind the fingerprint (OS keystore). It works only for a device a master
-// switched on, only for step-up (reveal) and quick unlock (never for a new sign-in, which always needs
-// the master password), and each challenge is single use and expires in 2 minutes.
+// switched on: for step-up (reveal), quick unlock, and as the second factor of a new sign-in (the phone
+// also sends the sign-in key it keeps behind the fingerprint). Challenges are single use, 2 minutes.
 import { verifyBiometric } from '@vaulturi/crypto';
 import { randomToken } from '../libs/serverCrypto.js';
 import { forbidden } from '../libs/errors.js';
@@ -18,6 +18,16 @@ export function issueBiometricChallenge(ctx, auth) {
   const nonce = `bio.${randomToken(32)}`;
   ctx.db.prepare('INSERT INTO challenges (nonce, device_id, expires_at) VALUES (?, ?, ?)').run(nonce, auth.deviceId, now + TTL);
   return { nonce, expiresInSec: TTL / 1000 };
+}
+
+/** Sign-in: the caller has already consumed the login nonce and checked that `dev` is approved and unlocked. */
+export async function checkBiometricLogin(dev, nonce, signature) {
+  if (!dev.biometric) return false;
+  try {
+    return await verifyBiometric(JSON.parse(dev.public_jwk), nonce, dev.id, signature);
+  } catch {
+    return false;
+  }
 }
 
 /** true only for a valid signature over a live challenge issued to THIS device, from a device allowed to use it. */

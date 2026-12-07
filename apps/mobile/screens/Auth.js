@@ -1,12 +1,12 @@
 // Server address -> device enrollment (pending approval) -> login.
 import { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, Text, View, Switch } from 'react-native';
-import { generateDeviceKeyPair, exportPublicJwk, deriveMasterKeys, unwrapVaultKey, signLogin } from '@vaulturi/crypto';
+import { generateDeviceKeyPair, exportPublicJwk, deriveMasterKeys, unwrapVaultKey, signLogin, signBiometric } from '@vaulturi/crypto';
 import { POST, GET, setBaseUrl, setAccessToken, refresh, isNetworkError } from '../libs/api';
-import { saveServer, saveDevice, forgetDevice, getProfile, saveProfile, saveRefreshToken } from '../libs/storage';
-import { rememberQuick, openQuick, clearQuick } from '../libs/quick';
+import { saveServer, saveDevice, forgetDevice, getProfile, saveProfile, saveRefreshToken, getRefreshToken } from '../libs/storage';
+import { rememberQuick, openQuick, getQuick, clearQuick } from '../libs/quick';
 import { getBioPrefs } from '../libs/storage';
-import { fingerprintAvailable, signWithFingerprint, sealForFingerprint } from '../libs/biometric';
+import { fingerprintAvailable, signWithFingerprint, sealForFingerprint, storeSignin, hasSignin, readSignin, wipeSignin, wipeFingerprintOffline } from '../libs/biometric';
 import { s, Btn, Field, Input, OtpField, Busy, C } from './common';
 
 const subtle = () => globalThis.crypto.subtle;
@@ -107,7 +107,9 @@ export function EnrollScreen({ device, onChanged }) {
   );
 }
 
-export function LoginScreen({ device, reason, onUnlocked, offlineReady, onOffline }) {
+export function LoginScreen({ device, reason, onUnlocked, offlineReady, onOffline, autoFingerprint, onQuick }) {
+  const [fp, setFp] = useState(false); // fingerprint sign-in is set up on this phone
+  const tried = useRef(false);
   const [username, setUsername] = useState('');
   const [pw, setPw] = useState('');
   const [sk, setSk] = useState('');
@@ -146,11 +148,14 @@ export function LoginScreen({ device, reason, onUnlocked, offlineReady, onOfflin
       await rememberQuick({ sid: r.sid, share: r.unlockShare, encKey, wrappedVaultKey: r.vault.wrappedVaultKey }); // next unlock: 2FA only
       // If the user chose fingerprint for the offline copy, seal the vault key behind the fingerprint now
       // (only a full sign-in has the key material for it). Never blocks the sign-in.
-      if ((await getBioPrefs()).offline) await sealForFingerprint({ encKey, wrappedVaultKey: r.vault.wrappedVaultKey, deviceId: device.deviceId }).catch(() => {});
+      const bio = await getBioPrefs();
+      if (bio.offline) await sealForFingerprint({ encKey, wrappedVaultKey: r.vault.wrappedVaultKey, deviceId: device.deviceId }).catch(() => {});
+      // Fingerprint ticked: from now on the fingerprint alone signs in, also after Sign out.
+      if (bio.unlock) await storeSignin({ username, authKey, encKey, wrappedVaultKey: r.vault.wrappedVaultKey, deviceId: device.deviceId }).catch(() => {});
       setPw('');
       onUnlocked({ key, revealUntil: r.revealUntil, vault: r.vault });
     } catch (e) {
-      if (e.code === 'device_not_approved') { await forgetDevice(); setErr('This device was removed from the whitelist.'); }
+      if (e.code === 'device_not_approved') await removed();
       else setErr(isNetworkError(e) ? 'No connection to your vault.' : e.message);
       setOtp('');
     } finally {
@@ -158,10 +163,64 @@ export function LoginScreen({ device, reason, onUnlocked, offlineReady, onOfflin
     }
   };
 
+  const removed = async () => {
+    await Promise.all([wipeSignin(), wipeFingerprintOffline()]);
+    await forgetDevice();
+    setErr('This device was removed from the whitelist.');
+  };
+
+  // Fingerprint alone: no master password, no 2FA code.
+  const fingerprint = async () => {
+    setErr('');
+    try {
+      setStage('Waiting for your fingerprint...');
+      const { username: user, authKey, key } = await readSignin(device.deviceId);
+      setStage('Signing in...');
+      const ch = await POST('/api/auth/challenge', { deviceId: device.deviceId });
+      const priv = await subtle().importKey('jwk', device.privateJwk, ALG, false, ['sign']);
+      const signature = await signLogin(priv, ch.nonce, device.deviceId);
+      const biometric = { signature: await signBiometric(priv, ch.nonce, device.deviceId) };
+      const old = await getRefreshToken();
+      const r = await POST('/api/auth/login', { username: user, authKey, biometric, deviceId: device.deviceId, nonce: ch.nonce, signature, client: 'app' });
+      // End the session this one replaces, then keep the new one.
+      if (old) await POST('/api/auth/logout', { refreshToken: old }, { retry: false }).catch(() => {});
+      await clearQuick().catch(() => {});
+      setAccessToken(r.accessToken);
+      await saveRefreshToken(r.refreshToken);
+      onUnlocked({ key, revealUntil: r.revealUntil, vault: r.vault });
+    } catch (e) {
+      if (e.code === 'device_not_approved') await removed();
+      else if (e.code === 'biometric_not_allowed') {
+        await wipeSignin();
+        setFp(false);
+        setErr(e.message);
+        if ((await getQuick()) && (await getRefreshToken())) onQuick?.();
+      } else if (e.code === 'invalid_credentials') {
+        await wipeSignin(); // the master password was changed elsewhere
+        setFp(false);
+        setErr('Your sign-in details changed. Sign in with your master password once.');
+      } else setErr(isNetworkError(e) ? 'No connection to your vault.' : e.message || 'Fingerprint was not accepted.');
+    } finally {
+      setStage('');
+    }
+  };
+
+  useEffect(() => {
+    (async () => {
+      const [prefs, ok, sealed] = await Promise.all([getBioPrefs(), fingerprintAvailable(), hasSignin()]);
+      const on = prefs.unlock && ok && sealed;
+      setFp(on);
+      if (on && autoFingerprint && !tried.current) { tried.current = true; fingerprint(); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <ScrollView contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       <Text style={s.h1}>Sign in</Text>
       {!!reason && <Text style={s.muted}>{reason}</Text>}
+      {fp && <Btn primary title="👆 Sign in with fingerprint" onPress={fingerprint} disabled={!!stage} />}
+      {fp && <Text style={s.muted}>Or use your master password:</Text>}
       <Field label="Username"><Input value={username} onChangeText={setUsername} textContentType="username" /></Field>
       <Field label="Master password"><Input value={pw} onChangeText={setPw} secureTextEntry textContentType="password" /></Field>
       {remembered ? (

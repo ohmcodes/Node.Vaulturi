@@ -102,12 +102,15 @@ export const login = z
     otp: otp.optional(),
     recoveryCode: recoveryCode.optional(),
     passkey: passkeyAssertion.optional(),
+    // Phones a master allowed: fingerprint proof over the SAME login nonce (own signature prefix).
+    biometric: z.object({ signature: b64u(64, 200) }).optional(),
     deviceId: uuid,
     nonce: b64u(20, 128),
     signature: b64u(64, 200),
     client,
   })
-  .refine(oneOf(['otp', 'recoveryCode', 'passkey']), 'provide one of otp, recoveryCode or passkey');
+  .refine(oneOf(['otp', 'recoveryCode', 'passkey', 'biometric']), 'provide one of otp, recoveryCode, passkey or biometric')
+  .refine((v) => !v.biometric || v.client === 'app', 'fingerprint sign-in is for the phone app only');
 
 export const refresh = z.object({ refreshToken: b64u(20, 128).optional(), sid: uuid.optional() });
 export const logout = refresh;

@@ -163,8 +163,8 @@ function OfflineCard({ prefs, serverMaxDays, info, online, onPrefs, onSyncNow, o
   );
 }
 
-/** Fingerprint: instead of the 2FA code, and for the offline copy. */
-function FingerprintCard({ supported, prefs, allowedByMaster, offlineOn, hasSeal, note, onUnlock, onOffline }) {
+/** Fingerprint: to unlock and sign in, and for the offline copy. */
+function FingerprintCard({ supported, prefs, allowedByMaster, offlineOn, hasSeal, signinReady, note, onUnlock, onOffline }) {
   const [busy, setBusy] = useState(false);
   const run = async (fn, v) => { setBusy(true); try { await fn(v); } finally { setBusy(false); } };
   return (
@@ -174,16 +174,17 @@ function FingerprintCard({ supported, prefs, allowedByMaster, offlineOn, hasSeal
         <Text style={s.muted}>This phone has no fingerprint or face unlock set up. Add one in the phone's own settings first.</Text>
       ) : (
         <>
-          <Text style={s.muted}>A new sign-in always needs your master password and 2FA. The fingerprint only speeds up what comes after.</Text>
+          <Text style={s.muted}>With fingerprint on, your finger alone opens the vault, also after Sign out. Anyone who can pass this phone's fingerprint prompt gets in.</Text>
 
           <View style={s.row}>
             <Switch value={prefs.unlock} onValueChange={(v) => run(onUnlock, v)} disabled={busy} />
-            <Text style={[s.text, { flex: 1 }]}>Use fingerprint instead of the 2FA code</Text>
+            <Text style={[s.text, { flex: 1 }]}>Use fingerprint instead of master password and 2FA</Text>
           </View>
           <Text style={s.muted}>
-            To unlock after Lock and to reveal secrets. It signs in with this phone's key, which only opens with your finger.
-            {prefs.unlock && !allowedByMaster ? ' A master device must allow it for this phone first (Devices, Fingerprint unlock). Until then the 2FA code is used.' : ''}
+            To sign in, unlock and reveal secrets.
+            {prefs.unlock && !allowedByMaster ? ' A master device must allow it for this phone first (Devices, Fingerprint unlock). Until then the password and 2FA code are used.' : ''}
             {prefs.unlock && allowedByMaster ? ' Allowed by a master.' : ''}
+            {prefs.unlock && !signinReady ? ' To finish, sign out and sign in once with your master password.' : ''}
           </Text>
 
           <View style={s.row}>

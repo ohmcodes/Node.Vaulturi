@@ -13,7 +13,7 @@ import { decryptJSON, encryptJSON, aad, b64u, randomBytes } from '@vaulturi/cryp
 import { splitFields, OFFLINE_DEFAULT_PREFS } from '@vaulturi/shared';
 import { GET, POST, PUT, DEL, setBaseUrl, setAccessToken, getAccessToken, getBaseUrl, setApiHandlers, isNetworkError } from './libs/api';
 import { getServer, saveServer, getDevice, saveRefreshToken, getRefreshToken, getBioPrefs, saveBioPrefs } from './libs/storage';
-import { fingerprintAvailable, confirmFingerprint, storeUnlockKey, removeUnlockKey, signWithFingerprint, hasFingerprintSeal, wipeFingerprintOffline } from './libs/biometric';
+import { fingerprintAvailable, confirmFingerprint, storeUnlockKey, removeUnlockKey, signWithFingerprint, hasFingerprintSeal, wipeFingerprintOffline, hasSignin, wipeSignin } from './libs/biometric';
 import { getQuick, clearQuick } from './libs/quick';
 import { getPrefs, savePrefs, readCache, writeCache, wipeCache, offlineAvailable } from './libs/offline';
 import { ServerScreen, EnrollScreen, LoginScreen, QuickScreen } from './screens/Auth';
@@ -91,6 +91,7 @@ function Main() {
   const [bioAllowed, setBioAllowed] = useState(false); // a master allowed fingerprint unlock for this phone
   const [bioSeal, setBioSeal] = useState(false);
   const [bioNote, setBioNote] = useState('');
+  const [signinReady, setSigninReady] = useState(false); // fingerprint sign-in is set up
 
   const key = useRef(null);
   const ws = useRef(null);
@@ -114,6 +115,8 @@ function Main() {
   }, []);
 
   const afterAuthPhase = useCallback(async () => {
+    // Fingerprint sign-in set up: the sign-in screen needs only the finger, whatever the session's state.
+    if ((await getBioPrefs()).unlock && (await hasSignin()) && (await fingerprintAvailable())) return 'login';
     const [q, rt] = await Promise.all([getQuick(), getRefreshToken()]);
     return q && rt ? 'quick' : 'login'; // a live session with a sealed key: 2FA only
   }, []);
@@ -149,6 +152,8 @@ function Main() {
   }, [afterAuthPhase]);
   useEffect(() => { boot(); }, [boot]);
 
+  useEffect(() => { if (phase === 'vault') hasSignin().then(setSigninReady); }, [phase, showSettings]);
+
   // Is there a usable offline copy to offer on the sign-in screens?
   useEffect(() => {
     if (['login', 'quick', 'offline'].includes(phase)) offlineAvailable().then((o) => setOfflineReady(o.ok));
@@ -156,7 +161,8 @@ function Main() {
 
   // hard = end the session (sign out / rejected / revoked / locked by a master): master password needed
   // next time and the offline copy is deleted. soft = lock: forget everything in memory, keep the session.
-  const lock = useCallback(async (reason = '', { hard = false, keepCopy = false } = {}) => {
+  // revoked = taken away from outside: the fingerprint material goes too (a user's own Sign out keeps it).
+  const lock = useCallback(async (reason = '', { hard = false, keepCopy = false, revoked = false } = {}) => {
     ws.current?.close();
     ws.current = null;
     key.current = null;
@@ -168,9 +174,11 @@ function Main() {
       // A mere token expiry keeps the offline copy; sign-out and a revoked or locked device delete it.
       if (!keepCopy) {
         await wipeCache();
-        await wipeFingerprintOffline();
-        setBioSeal(false);
         setCacheInfo(null);
+      }
+      if (revoked) {
+        await Promise.all([wipeFingerprintOffline(), wipeSignin()]);
+        setBioSeal(false);
       }
     }
     setAccessToken(null);
@@ -184,7 +192,7 @@ function Main() {
     setOfflineSecrets(null);
     const wasOffline = offlineModeRef.current;
     setOfflineMode(false);
-    const next = hard ? 'login' : wasOffline ? 'offline' : await afterAuthPhase();
+    const next = wasOffline && !hard ? 'offline' : hard ? 'login' : await afterAuthPhase();
     setPhase((p) => (p === 'vault' ? next : p));
   }, [afterAuthPhase]);
 
@@ -233,7 +241,7 @@ function Main() {
 
   const requestStepUp = useCallback(() => new Promise((resolve, reject) => setStepUp({ resolve, reject })), []);
   useEffect(() => {
-    setApiHandlers({ stepUp: requestStepUp, unauthorized: (code) => lock('Session ended. Sign in again.', { hard: true, keepCopy: code === 'invalid_token' }) });
+    setApiHandlers({ stepUp: requestStepUp, unauthorized: (code) => lock('Session ended. Sign in again.', { hard: true, keepCopy: code === 'invalid_token', revoked: code !== 'invalid_token' }) });
   }, [requestStepUp, lock]);
 
   // ---- offline copy: refresh it from what the server just sent ----
@@ -280,7 +288,7 @@ function Main() {
     sock.onmessage = async (e) => {
       const msg = JSON.parse(e.data);
       if (msg.type === 'items_changed') loadItems().catch(() => {});
-      else if (msg.type === 'lock') lock('Session revoked from another device.', { hard: true });
+      else if (msg.type === 'lock') lock('Session revoked from another device.', { hard: true, revoked: true });
       else if (msg.type === 'clip') {
         try {
           const { text } = await decryptJSON(key.current, msg.ct, aad.clip(msg.id));
@@ -367,7 +375,7 @@ function Main() {
     try { st = await GET('/api/setup/status'); } catch { setBaseUrl(old); throw new Error('Cannot reach that server.'); }
     if (!st?.initialized) { setBaseUrl(old); throw new Error('That server has not been set up yet. Finish setup in a browser first.'); }
     setBaseUrl(old); // end the session on the OLD server first (this also deletes the offline copy)
-    await lock('Server address changed. Sign in again.', { hard: true });
+    await lock('Server address changed. Sign in again.', { hard: true, revoked: true });
     setBaseUrl(u.origin);
     await saveServer({ serverUrl: u.origin });
     if (st.appName) setAppName(st.appName);
@@ -453,6 +461,8 @@ function Main() {
       }
     } else {
       await removeUnlockKey();
+      await wipeSignin();
+      setSigninReady(false);
     }
     const p = { ...bioPrefs, unlock: on };
     await saveBioPrefs(p);
@@ -482,7 +492,7 @@ function Main() {
   if (phase === 'boot') body = <Text style={[s.muted, { padding: 24 }]}>Loading...</Text>;
   else if (phase === 'server') body = <ServerScreen onSaved={boot} />;
   else if (phase === 'enroll') body = <EnrollScreen device={device} onChanged={boot} />;
-  else if (phase === 'login') body = <LoginScreen device={device} reason={lockReason} onUnlocked={onUnlocked} offlineReady={offlineReady} onOffline={() => setPhase('offline')} />;
+  else if (phase === 'login') body = <LoginScreen device={device} reason={lockReason} autoFingerprint={lockReason !== 'Signed out.'} onQuick={() => setPhase('quick')}onUnlocked={onUnlocked} offlineReady={offlineReady} onOffline={() => setPhase('offline')} />;
   else if (phase === 'quick') body = <QuickScreen device={device} reason={lockReason} onUnlocked={onUnlocked} onFullLogin={(r) => { setLockReason(r); setPhase('login'); }} offlineReady={offlineReady} onOffline={() => setPhase('offline')} />;
   else if (phase === 'offline') body = <OfflineScreen device={device} reason={lockReason} onUnlocked={onOfflineUnlocked} onTryOnline={goOnline} />;
   else if (showSettings) {
@@ -496,7 +506,7 @@ function Main() {
         onChangeServer={changeServer}
         onBack={() => setShowSettings(false)}
         onSignOut={() => lock('Signed out.', { hard: true })}
-        fingerprint={{ supported: bioSupported, prefs: bioPrefs, allowedByMaster: bioAllowed, offlineOn: prefs.enabled, hasSeal: bioSeal, note: bioNote, onUnlock: onBioUnlock, onOffline: onBioOffline }}
+        fingerprint={{ supported: bioSupported, prefs: bioPrefs, allowedByMaster: bioAllowed, offlineOn: prefs.enabled, hasSeal: bioSeal, signinReady, note: bioNote, onUnlock: onBioUnlock, onOffline: onBioOffline }}
         offline={{ prefs, serverMaxDays, info: cacheInfo, onPrefs: onOfflinePrefs, onSyncNow: () => syncOffline(), onWipe: async () => { await wipeCache(); setCacheInfo(null); } }}
       />
     );
