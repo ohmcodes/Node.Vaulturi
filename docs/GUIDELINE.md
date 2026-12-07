@@ -77,17 +77,23 @@ valid TOTP) and a key that never leaves the device, so Lock can reuse it. Hard l
 revoked/rejected session, limits exceeded) still wipe the sealed record. Keep it that way: never keep
 the raw vault key or the share on disk in the clear, and wipe the record in every hard path.
 
-### Offline use on the phone (built: `apps/mobile/libs/offline.js`)
-Everything is encrypted on the server, so offline there is nothing to show unless the phone keeps a
-copy. The design: (1) cache only the **ciphertext** the server already returns, never plaintext;
+### Offline use (phone: `apps/mobile/libs/offline.js`, desktop: `apps/web/libs/offline.js`)
+Everything is encrypted on the server, so offline there is nothing to show unless the device keeps a
+copy. Shared policy (age, lockout, what counts as "server down") lives in `packages/shared/src/offline.js`. The design: (1) cache only the **ciphertext** the server already returns, never plaintext;
 (2) unlock offline by deriving the key on the phone from the master password + Secret Key (Argon2id) and
 opening the wrapped vault key; (3) read-only; (4) revealing secrets offline has no 2FA check (the TOTP
-secret is not on the phone), so storing secrets offline is a separate default-off preference, the copy has
+secret is not on the phone), so storing secrets offline is a separate preference (on by default, because the
+point is to survive a server outage), the copy has
 a maximum age (user's choice, capped by the server's `OFFLINE_MAX_DAYS`), 10 wrong attempts delete it,
 and every hard lock deletes it; (5) it never stores the vault key, the Secret Key or the master password
 (the Secret Key may already be remembered by *key holder* mode, which is a separate setting). Rules for
 changes: keep `writeCache` ciphertext-only, keep the wipe on every hard path (`lock({ hard: true })`),
-and keep the age check in `isFresh` and `unlockOffline`.
+and keep the age check (`offlineIsFresh`) on every unlock. An outage (no answer or 5xx) must never sign a
+device out or delete the copy: check `isServerDown` before treating a failure as a rejection.
+
+The desktop app needs one more thing: its UI comes from the server. `apps/web/libs/swPlugin.js` writes
+`sw.js` at build time with the list of built files, so the page still loads with the server gone. It is
+registered only in the desktop app and must never cache `/api` or `/ws`.
 
 ### Fingerprint unlock (built: `apps/mobile/libs/biometric.js`, `apps/server/functions/biometric.js`)
 Two uses, kept separate on purpose. (1) *Instead of the 2FA code*: a device-key signature over a server

@@ -122,7 +122,7 @@ function OfflineCard({ prefs, serverMaxDays, info, online, onPrefs, onSyncNow, o
     <View style={s.card}>
       <Text style={s.h2}>📴 Offline access</Text>
       <Text style={s.muted}>
-        Keep an encrypted, read-only copy of your vault on this phone for when there is no internet. It holds only data your server already keeps encrypted.
+        Keeps an encrypted, read-only copy of your vault on this phone for when there is no internet or your server is unreachable. It holds only data your server already keeps encrypted.
         To open it offline you type your master password{' '}and Secret Key (the 2FA code cannot be checked without internet). 10 wrong tries delete it, signing out deletes it, and so does a master device locking or revoking this phone.
       </Text>
       {off ? (
@@ -147,7 +147,7 @@ function OfflineCard({ prefs, serverMaxDays, info, online, onPrefs, onSyncNow, o
               </View>
               <Text style={s.muted}>
                 {prefs.allowReveal
-                  ? 'Secrets are stored encrypted too. Offline reveals need no 2FA code (it cannot be checked offline), so anyone who knows your master password and Secret Key and holds this phone could read them. Leave this off for titles and usernames only.'
+                  ? 'Secrets are stored encrypted too. Offline reveals need no 2FA code (it cannot be checked offline), so anyone who knows your master password and Secret Key and holds this phone could read them. Switch this off to keep titles and usernames only.'
                   : 'Off: offline you see titles, usernames and other non-secret fields. Passwords and keys need a connection.'}
               </Text>
               <Text style={s.muted}>{info ? `Last synced ${new Date(info.savedAt).toLocaleString()} · ${info.count} items` : 'Not synced yet. It is created the next time you sign in online.'}</Text>

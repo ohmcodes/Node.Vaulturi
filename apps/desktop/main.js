@@ -75,6 +75,21 @@ function createWindow() {
   });
   wc.on('will-attach-webview', (e) => e.preventDefault());
 
+  // Only reached when the app was never cached (it opens from its own cache once it has loaded online).
+  wc.on('did-fail-load', async (_e, code, description, _url, isMainFrame) => {
+    if (!isMainFrame || code === -3) return; // -3: navigation aborted
+    win.show();
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      message: 'Cannot reach your vault server.',
+      detail: `${description}. Open Vaulturi once while the server is reachable and sign in, then it also works during outages.`,
+      buttons: ['Retry', 'Change server', 'Quit'],
+    });
+    if (response === 2) return app.quit();
+    if (response === 1) saveConfig(app, { serverUrl: '' });
+    loadVaultOrSetup();
+  });
+
   loadVaultOrSetup();
 
   // Lock when hidden (minimized / tray) for longer than 10 minutes.

@@ -8,6 +8,7 @@ import { connectSocket } from './socket.js';
 import { copyText } from './clipboard.js';
 import { forgetSession, touch } from './quickUnlock.js';
 import { saveProfile } from './deviceStore.js';
+import { writeCache, wipeCache } from './offline.js';
 
 const VaultCtx = createContext(null);
 export const useVault = () => useContext(VaultCtx);
@@ -30,6 +31,11 @@ export function VaultProvider({ children, onLocked }) {
   const [pendingDevices, setPendingDevices] = useState([]);
   const revealRef = useRef(0); // latest reveal deadline, for the activity handler
   const lastKeep = useRef(0);
+  const [offline, setOffline] = useState(null); // { savedAt, secrets } when running from the offline copy
+  const offlineRef = useRef(null);
+  offlineRef.current = offline;
+  const rowsRef = useRef(null); // item rows as the server sent them (ciphertext), for the offline copy
+  const settingsCtRef = useRef(null);
 
   const toast = useCallback((text, kind = 'info', ms = 3500) => {
     const id = Math.random().toString(36).slice(2);
@@ -53,6 +59,7 @@ export function VaultProvider({ children, onLocked }) {
   const refreshItems = useCallback(async () => {
     if (!vaultKey.current) return;
     const { items: rows } = await GET('/api/items');
+    rowsRef.current = rows;
     setItems(await decryptList(rows));
   }, [decryptList]);
 
@@ -63,6 +70,7 @@ export function VaultProvider({ children, onLocked }) {
 
   const loadSettings = useCallback(async () => {
     const { settings: ct } = await GET('/api/vault/settings');
+    settingsCtRef.current = ct || null;
     if (!ct) return setSettings(DEFAULT_SETTINGS);
     try {
       setSettings({ ...DEFAULT_SETTINGS, ...(await decryptJSON(vaultKey.current, ct, aad.settings())) });
@@ -73,11 +81,18 @@ export function VaultProvider({ children, onLocked }) {
 
   const saveSettings = useCallback(async (next) => {
     const merged = { ...settings, ...next };
-    await PUT('/api/vault/settings', { settings: await encryptJSON(vaultKey.current, merged, aad.settings()) });
+    const ct = await encryptJSON(vaultKey.current, merged, aad.settings());
+    await PUT('/api/vault/settings', { settings: ct });
+    settingsCtRef.current = ct;
     setSettings(merged);
   }, [settings]);
 
   const reveal = useCallback(async (id) => {
+    if (offlineRef.current) {
+      const ct = offlineRef.current.secrets?.[id];
+      if (!ct) throw new Error('This secret is not in the offline copy. Connect to your server to reveal it.');
+      return decryptJSON(vaultKey.current, ct, aad.itemSecret(id));
+    }
     const { secret } = await GET(`/api/items/${id}/secret`);
     return decryptJSON(vaultKey.current, secret, aad.itemSecret(id));
   }, []);
@@ -139,7 +154,7 @@ export function VaultProvider({ children, onLocked }) {
   const copy = useCallback(async (text, { itemId, field, sensitive = true } = {}) => {
     await copyText(text, { clearAfterSec: settings.clipboardClearSeconds, sensitive });
     toast(sensitive ? `Copied. Clipboard clears in ${settings.clipboardClearSeconds}s.` : 'Copied.');
-    if (itemId && sensitive) POST('/api/vault/audit/event', { event: 'copy', itemId, field }).catch(() => {});
+    if (itemId && sensitive && !offlineRef.current) POST('/api/vault/audit/event', { event: 'copy', itemId, field }).catch(() => {});
   }, [settings.clipboardClearSeconds, toast]);
 
   const sendClip = useCallback(async (text) => {
@@ -167,17 +182,23 @@ export function VaultProvider({ children, onLocked }) {
   // Soft lock (manual, idle, OS lock): drop the keys and data from memory but keep the session and the
   // sealed quick-unlock record, so the next unlock needs only 2FA. Hard lock (sign out, session
   // expired or revoked): end the session, the next unlock needs the master password + 2FA.
-  const lock = useCallback(async (reason = 'manual') => {
+  const lock = useCallback(async (reason = 'manual', { wipe = false } = {}) => {
     if (!vaultKey.current) return; // already locked (e.g. our own logout echoed back over the socket)
     const soft = ['manual', 'idle', 'os_lock'].includes(reason);
     vaultKey.current = null;
     // Close the socket first so the server's "session revoked" echo doesn't trigger a second lock.
     socket.current?.close();
     socket.current = null;
-    if (!soft) {
+    if (!soft && !offlineRef.current) {
+      // The offline copy goes with a sign-out or a revoked/locked device, not with a mere token expiry.
+      if (wipe || reason === 'signout' || reason === 'revoked') await wipeCache().catch(() => {});
       await forgetSession();
       await logoutSession();
     }
+    setOffline(null);
+    offlineRef.current = null;
+    rowsRef.current = null;
+    settingsCtRef.current = null;
     setSessionId(null);
     keyMaterial.current = null;
     tokenRef.current = null;
@@ -229,10 +250,58 @@ export function VaultProvider({ children, onLocked }) {
     });
   }, [refreshItems, loadSettings, reloadAccount, lock, toast]);
 
+  /** Open the offline copy: everything comes from the saved ciphertext, nothing from the network. */
+  const unlockFromCache = useCallback(async ({ key, cache }) => {
+    vaultKey.current = key;
+    const next = { savedAt: cache.savedAt, secrets: cache.secrets };
+    offlineRef.current = next;
+    setItems(await decryptList(cache.items));
+    if (cache.settingsCt) {
+      try {
+        setSettings({ ...DEFAULT_SETTINGS, ...(await decryptJSON(key, cache.settingsCt, aad.settings())) });
+      } catch {
+        /* defaults */
+      }
+    }
+    setAccount({ role: 'view', offline: true });
+    setRevealUntil(0);
+    setOffline(next);
+    setUnlocked(true);
+  }, [decryptList]);
+
+  // ---------- offline copy: refresh it from what the server sent ----------
+  const syncOffline = useCallback(async () => {
+    const km = keyMaterial.current;
+    if (offlineRef.current || !vaultKey.current || !km || !rowsRef.current || !account) return;
+    await writeCache({
+      appName: document.title,
+      role: account.role,
+      offlineMaxDays: account.offlineMaxDays,
+      kdf: km.kdf,
+      wrappedVaultKey: km.wrappedVaultKey,
+      rows: rowsRef.current,
+      settingsCt: settingsCtRef.current,
+      // Needs an open reveal window (there is one right after signing in); never prompts for 2FA.
+      fetchSecrets: async () => {
+        if (revealRef.current <= Date.now()) return null;
+        const r = await GET('/api/vault/secrets?for=offline', { retry: false }).catch(() => null);
+        return r && Object.fromEntries(r.items.map((i) => [i.id, i.secret]));
+      },
+    }).catch(() => {}); // best effort
+  }, [account]);
+  const syncRef = useRef(syncOffline);
+  syncRef.current = syncOffline;
+  const revealOpen = revealUntil > Date.now();
+  useEffect(() => {
+    if (!unlocked || offline) return undefined;
+    const t = setTimeout(() => syncRef.current(), 800);
+    return () => clearTimeout(t);
+  }, [unlocked, offline, items, account, revealOpen]);
+
   useEffect(() => {
     setApiHandlers({
       stepUp: requestStepUp,
-      unauthorized: () => lock('expired'),
+      unauthorized: (code) => lock('expired', { wipe: code !== 'invalid_token' }),
       revealChanged: setRevealUntil,
       tokenChanged: (t) => {
         tokenRef.current = t;
@@ -242,13 +311,20 @@ export function VaultProvider({ children, onLocked }) {
 
   // Keep the access token fresh for the socket after silent refreshes.
   useEffect(() => {
-    if (!unlocked) return undefined;
+    if (!unlocked || offline) return undefined;
     const t = setInterval(async () => {
-      if (!(await refreshSession().catch(() => false))) return lock('expired');
-      GET('/api/vault/account').catch(() => {}); // authenticated request: keeps quick unlock's server idle clock fresh
+      let ok;
+      try {
+        ok = await refreshSession();
+      } catch {
+        return; // server unreachable: stay unlocked, try again next time
+      }
+      if (!ok) return lock('expired');
+      // authenticated request: keeps quick unlock's server idle clock fresh
+      GET('/api/vault/account').then(() => syncRef.current()).catch(() => {});
     }, 8 * 60_000);
     return () => clearInterval(t);
-  }, [unlocked, lock]);
+  }, [unlocked, offline, lock]);
 
   // ---------- auto-lock ----------
   useEffect(() => {
@@ -283,14 +359,14 @@ export function VaultProvider({ children, onLocked }) {
   revealRef.current = revealUntil;
 
   const value = useMemo(() => ({
-    unlocked, role: account?.role || 'edit', canEdit: account?.role !== 'view', isMaster: account?.role === 'master', items, settings, revealUntil, account, toasts, incomingClip, pendingDevices, stepUpReq,
+    unlocked, role: account?.role || 'edit', canEdit: account?.role !== 'view', isMaster: account?.role === 'master', offline, unlockFromCache, syncOffline, items, settings, revealUntil, account, toasts, incomingClip, pendingDevices, stepUpReq,
     unlock, lock, refreshItems, loadTrash, saveItem, toggleFavorite, trashItem, restoreItem, purgeItem, reveal,
     saveSettings, importPlainItems, submitStepUp, cancelStepUp, requestStepUp, hideSecrets, copy, sendClip,
     acceptClip, dismissClip: () => setIncomingClip(null), toast, setRevealUntil, setPendingDevices, reloadAccount,
     getVaultKey: () => vaultKey.current,
     getKeyMaterial: () => keyMaterial.current,
     setKeyMaterial: (km) => { keyMaterial.current = km; },
-  }), [unlocked, items, settings, revealUntil, account, toasts, incomingClip, pendingDevices, stepUpReq, unlock, lock,
+  }), [offline, unlockFromCache, syncOffline, unlocked, items, settings, revealUntil, account, toasts, incomingClip, pendingDevices, stepUpReq, unlock, lock,
     refreshItems, loadTrash, saveItem, toggleFavorite, trashItem, restoreItem, purgeItem, reveal, saveSettings,
     importPlainItems, submitStepUp, cancelStepUp, requestStepUp, hideSecrets, copy, sendClip, acceptClip, toast, reloadAccount]);
 

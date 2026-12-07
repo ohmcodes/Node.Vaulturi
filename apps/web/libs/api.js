@@ -43,6 +43,8 @@ async function raw(method, path, body) {
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: 'same-origin',
     cache: 'no-store',
+    // Boot must not hang for ever when the server address leads nowhere.
+    signal: path === '/api/setup/status' ? AbortSignal.timeout(8000) : undefined,
   });
   let data = null;
   try {
@@ -59,6 +61,8 @@ let refreshing = null;
 async function doRefresh() {
   const run = async () => {
     const { res, data } = await raw('POST', '/api/auth/refresh', { sid: sessionId });
+    // An outage (proxy 5xx) is not a rejected session: throw, so nobody gets signed out for it.
+    if (res.status >= 500) throw new ApiError(res.status, data);
     if (!res.ok) return false;
     accessToken = data.accessToken;
     handlers.revealChanged?.(data.revealUntil);

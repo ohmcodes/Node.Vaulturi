@@ -38,7 +38,7 @@ export default function ItemView({ item, onEdit, onClose }) {
 
   // Drop decrypted secrets when the reveal window ends.
   useEffect(() => {
-    if (!secret) return undefined;
+    if (!secret || v.offline) return undefined; // offline there is no reveal window; auto-lock still applies
     const ms = v.revealUntil - Date.now();
     if (ms <= 0) {
       setSecret(null);
@@ -47,7 +47,7 @@ export default function ItemView({ item, onEdit, onClose }) {
     }
     const t = setTimeout(() => { setSecret(null); setShown({}); }, ms);
     return () => clearTimeout(t);
-  }, [secret, v.revealUntil]);
+  }, [secret, v.revealUntil, v.offline]);
 
   const loadSecret = async () => {
     if (secret) return secret;
@@ -123,7 +123,7 @@ export default function ItemView({ item, onEdit, onClose }) {
             {f.type === 'codes' && shown[f.key] && secret && (
               <button className="btn sm" title="Save as a .txt file" onClick={() => downloadText(`${m.title.replace(/[^\w.-]+/g, '_')}-backup-codes.txt`, secret[f.key])}>Download</button>
             )}
-            <button className="btn sm" disabled={busy} title="Send to my other devices (end-to-end encrypted, 60 s)" onClick={() => sendSecretField(f.key)}>📲</button>
+            {!v.offline && <button className="btn sm" disabled={busy} title="Send to my other devices (end-to-end encrypted, 60 s)" onClick={() => sendSecretField(f.key)}>📲</button>}
           </div>
         </Row>,
       );
@@ -176,7 +176,7 @@ export default function ItemView({ item, onEdit, onClose }) {
         {v.canEdit && <button className="btn sm danger" onClick={() => setConfirmDel(true)}>Delete</button>}
       </div>
       <div className="body stack">
-        {!secret && !window_.active && (
+        {!v.offline && !secret && !window_.active && (
           <div className="reveal-bar">
             🔒 Secret fields are locked. Revealing or copying asks for your 2FA code, then stays open for a few minutes.
             <span className="spacer" />

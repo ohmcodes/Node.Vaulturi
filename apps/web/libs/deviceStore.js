@@ -30,7 +30,8 @@ export const kvKeys = () => run('readonly', (s) => s.getAllKeys());
 /** { deviceId, keyPair, name, fingerprint, status } */
 export const getDevice = () => kvGet('device');
 export const saveDevice = (d) => kvSet('device', d);
-export const forgetDevice = () => kvDel('device');
+/** Removing the device also removes its offline copy. */
+export const forgetDevice = () => Promise.all([kvDel('device'), kvDel('offline'), kvDel('offlineFails')]);
 
 /** { username, secretKey? } — Secret Key is remembered only if the user opts in on this device. */
 export const getProfile = async () => (await kvGet('profile')) || {};

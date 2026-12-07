@@ -86,6 +86,8 @@ npm run desktop:dist     # build the NSIS installer into apps/desktop/release/
 
 On first launch, enter your server's `https://` address. Plain `http://` is accepted only for localhost.
 
+**Works during outages.** After one online sign-in, the desktop and phone apps keep an encrypted, read-only copy of the vault. If your server is down, its IP changed or the internet is out, open the app and unlock the copy with your master password and Secret Key. See [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+
 ## Mobile (Expo, experimental)
 
 `apps/mobile` is an Expo React Native app. It is written, but it has not been built or tested on a device yet. It is intentionally outside the npm workspaces. It needs a development build (not Expo Go) because it uses native crypto modules. Setup steps are in [docs/DEVELOPER.md](docs/DEVELOPER.md#mobile-setup).
@@ -141,7 +143,7 @@ npm test -w @vaulturi/shared              # generator, TOTP, search, categories
 
 ## Status and roadmap
 
-Version 0.1.0 is the first feature-complete release for the web and desktop clients. Not yet done: a browser autofill extension, an offline read-only cache, mobile item editing, mobile biometric quick-unlock, and a tray icon. See [FEATURES.md](FEATURES.md).
+Version 0.1.0 is the first feature-complete release for the web and desktop clients. Not yet done: a browser autofill extension, offline editing, mobile item editing, mobile biometric quick-unlock, and a tray icon. See [FEATURES.md](FEATURES.md).
 
 ## Name
 

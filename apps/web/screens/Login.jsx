@@ -15,7 +15,7 @@ const REASONS = {
   os_lock: 'Locked because your computer was locked.',
 };
 
-export default function Login({ appName, device, reason, onUnlocked }) {
+export default function Login({ appName, device, reason, onUnlocked, onOffline }) {
   const [profile, setProfile] = useState(null);
   const [username, setUsername] = useState('');
   const [pw, setPw] = useState('');
@@ -135,6 +135,7 @@ export default function Login({ appName, device, reason, onUnlocked }) {
         <button className="btn primary" disabled={busy || !pw || !sk || !username || (useRecovery ? recovery.length < 8 : factor === 'otp' && otp.length !== 6)}>
           Unlock
         </button>
+        {onOffline && <button type="button" className="btn" disabled={busy} onClick={onOffline}>📴 Server unreachable? Open the offline copy</button>}
         <div className="row wrap">
           {canPasskey && factor !== 'passkey' && <button type="button" className="btn ghost small" onClick={() => setFactor('passkey')}>🔑 Use passkey</button>}
           {factor !== 'otp' && <button type="button" className="btn ghost small" onClick={() => setFactor('otp')}>Use authenticator code</button>}

@@ -121,7 +121,7 @@ Status key: `[x]` done, `[ ]` planned or not yet done. Mobile items are marked "
 - [x] Optional bundled Caddy for automatic HTTPS (`--profile caddy`)
 - [x] Secret generator script (`npm run gen:secrets`)
 - [ ] Docker image built and run end to end (not yet tested on a Docker host)
-- [ ] Offline read-only cache of the vault on clients
+- [x] Offline read-only cache of the vault in the desktop and phone apps (desktop checked in a browser against a stopped local server, not yet in the installed app)
 - [ ] Browser autofill extension
 
 ## Testing
