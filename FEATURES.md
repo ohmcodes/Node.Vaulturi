@@ -99,7 +99,7 @@ Status key: `[x]` done, `[ ]` planned or not yet done. Mobile items are marked "
 - [x] Reveal countdown slides with activity (capped)
 - [x] Mobile settings: server address, Secret Key holder mode
 - [x] Offline read-only mode on the phone: encrypted copy, offline unlock with master password + Secret Key, preferences in Settings (code complete, untested on a device)
-- [x] Fingerprint unlock on the phone: instead of the 2FA code (per phone, allowed by a master) and to open the offline copy (code complete, untested on a device)
+- [x] Fingerprint unlock on the phone: instead of master password and 2FA, also at sign-in (per phone, allowed by a master), and to open the offline copy (code complete, untested on a device)
 - [x] Become a master with the deployment token + 2FA, or from the server with `npm run devices`
 - [x] Master / Editor / Viewer label on every device
 - [ ] Biometric quick unlock (phase 2)

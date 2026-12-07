@@ -10,7 +10,7 @@ import {
 import { createSession, grantStepUp, getUnlockShare, wipeUnlockShare } from './sessions.js';
 import { audit } from './audit.js';
 import { assertionOptions, verifyAssertion } from './passkeys.js';
-import { checkBiometric } from './biometric.js';
+import { checkBiometric, checkBiometricLogin } from './biometric.js';
 
 const CHALLENGE_TTL = 2 * 60_000;
 
@@ -68,7 +68,12 @@ export async function login(ctx, body, ip, rp) {
     throw unauthorized('invalid_credentials');
   }
 
-  // 3. knowledge factor (authKey) + possession factor (TOTP or one-time recovery code)
+  if (body.biometric && !dev.biometric) {
+    throw forbidden('biometric_not_allowed', 'A master device has not allowed fingerprint unlock for this phone. Use your master password and 2FA.');
+  }
+
+  // 3. knowledge factor (authKey) + possession factor (TOTP, passkey, one-time recovery code, or the
+  //    fingerprint on a phone a master allowed)
   const o = getOwner(ctx);
   const userOk = safeEqual(o.username.toLowerCase(), body.username.toLowerCase());
   const keyOk = await verifyAuthKey(body.authKey, o.auth_hash);
@@ -77,6 +82,7 @@ export async function login(ctx, body, ip, rp) {
   if (userOk && keyOk) {
     if (body.passkey) secondOk = await verifyAssertion(ctx, 'login', body.deviceId, body.passkey, rp);
     else if (body.otp) secondOk = checkOwnerTotp(ctx, body.otp);
+    else if (body.biometric) secondOk = await checkBiometricLogin(dev, body.nonce, body.biometric.signature);
     else if (body.recoveryCode) secondOk = usedRecovery = consumeRecoveryCode(ctx, body.recoveryCode);
   }
   if (!(userOk && keyOk && secondOk)) {
@@ -88,7 +94,7 @@ export async function login(ctx, body, ip, rp) {
   resetFailures(ctx);
   ctx.db.prepare('UPDATE devices SET last_seen_at = ?, last_ip = ? WHERE id = ?').run(Date.now(), ip, dev.id);
   const session = await createSession(ctx, dev.id, { stepUp: true });
-  audit(ctx, usedRecovery ? 'login_recovery_code' : 'login', { deviceId: dev.id, ip, ...(body.passkey ? { detail: { factor: 'passkey' } } : {}) });
+  audit(ctx, usedRecovery ? 'login_recovery_code' : 'login', { deviceId: dev.id, ip, ...(body.passkey || body.biometric ? { detail: { factor: body.passkey ? 'passkey' : 'biometric' } } : {}) });
   return {
     session,
     vault: { wrappedVaultKey: o.wrapped_vault_key, kdf: { salt: o.kdf_salt, params: JSON.parse(o.kdf_params) } },

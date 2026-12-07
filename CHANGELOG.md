@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed (fingerprint sign-in)
+
+- **Phone: with fingerprint on, the finger alone signs in**, also after Sign out or an ended session, on phones a master allowed. Sign in once with the master password to set it up. Needs the updated server.
+
+### Fixed
+
+- Phone: two requests refreshing the session at the same moment looked like token theft to the server, which ended the session and asked for the master password again.
+
 ### Added (offline during outages)
 
 - **The desktop app now works when the server is down** (changed IP, outage, no internet): it caches its own program files and keeps an encrypted, read-only copy of the vault, opened with the master password + Secret Key. Settings, Offline access.

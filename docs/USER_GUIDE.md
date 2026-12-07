@@ -341,7 +341,7 @@ Settings, About shows the build number. Compare it with the latest commit on Git
 **Can I unlock the phone with my fingerprint?**
 Yes, in the phone's Settings, **Fingerprint**, with two separate switches:
 
-- **Use fingerprint instead of the 2FA code:** to unlock after Lock and to reveal secrets. A master must first allow it for that phone: on a master device open Devices and tick **Fingerprint unlock** on the phone's row (2FA needed). Until then the 2FA code is used. A new sign-in always needs the master password, Secret Key and 2FA.
+- **Use fingerprint instead of master password and 2FA:** your finger alone signs in, unlocks and reveals secrets, also after Sign out. Setup: (1) turn the switch on, (2) on a master device open Devices and tick **Fingerprint unlock** on the phone's row (2FA needed), (3) on the phone sign out and sign in once with your master password. Anyone who can pass the phone's fingerprint prompt can then open your vault. Turning the switch off, or a master revoking, locking or signing out the phone, brings the password back.
 - **Use fingerprint to open the offline copy:** replaces typing the master password. With Offline access on, sign out and sign in once with your master password to finish.
 
 If you add or remove fingerprints in the phone's settings, Android may disable the stored key: the app then asks for the 2FA code or master password, and you can switch the option on again.

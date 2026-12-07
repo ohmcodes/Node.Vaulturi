@@ -42,7 +42,15 @@ async function raw(method, path, body) {
   return { res, data };
 }
 
-export async function refresh() {
+// Concurrent callers share ONE refresh: presenting a refresh token twice looks like theft to the server,
+// which then ends the session (and the app would ask for the master password again).
+let refreshing = null;
+export function refresh() {
+  refreshing ??= doRefresh().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+async function doRefresh() {
   const rt = await getRefreshToken();
   if (!rt) return false;
   const { res, data } = await raw('POST', '/api/auth/refresh', { refreshToken: rt });

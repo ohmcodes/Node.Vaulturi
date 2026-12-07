@@ -1,8 +1,8 @@
 // Fingerprint unlock: a device-key signature over a fresh server nonce replaces the 2FA code for step-up
-// and quick unlock, only on devices a master allowed, never for a new sign-in.
+// quick unlock and sign-in, only on devices a master allowed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { signBiometric, signLogin } from '@vaulturi/crypto';
+import { signBiometric, signLogin, deriveMasterKeys } from '@vaulturi/crypto';
 import { makeServer, setupOwner, loginAs, post, get, totpNow, advance, newDevice } from './helpers.js';
 
 const put = (srv, url, body, token) => srv.http.put(url).set('x-vaulturi-client', 'test').set('authorization', `Bearer ${token}`).send(body ?? {});
@@ -114,4 +114,35 @@ test('biometric: wrong proofs count toward the lockout like wrong codes', async 
   const good = await proof(srv, phone, pt);
   const locked = await post(srv.http, '/api/auth/step-up', { biometric: good }, pt);
   assert.equal(locked.status, 423, 'locked out after 5 failures');
+});
+
+test('biometric sign-in: replaces 2FA only for an allowed phone, with the sign-in key and its own signature', async () => {
+  const { srv, owner, token, phone } = await withPhone();
+  const pre = await post(srv.http, '/api/auth/prelogin', { username: 'owner' });
+  const { authKey } = await deriveMasterKeys({ password: owner.password, secretKey: owner.secretKey, salt: pre.body.salt, params: pre.body.params });
+  const attempt = async ({ key = authKey, client = 'app', sign = signBiometric } = {}) => {
+    const { nonce } = (await post(srv.http, '/api/auth/challenge', { deviceId: phone.id })).body;
+    return post(srv.http, '/api/auth/login', {
+      username: 'owner', authKey: key, deviceId: phone.id, nonce, client,
+      signature: await signLogin(phone.kp.privateKey, nonce, phone.id),
+      biometric: { signature: await sign(phone.kp.privateKey, nonce, phone.id) },
+    });
+  };
+
+  const refused = await attempt();
+  assert.equal(refused.status, 403);
+  assert.equal(refused.body.error, 'biometric_not_allowed');
+
+  await allow(srv, owner, token, phone.id, true);
+  const ok = await attempt();
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.ok(ok.body.refreshToken);
+  assert.ok(srv.ctx.db.prepare("SELECT 1 FROM audit WHERE event = 'login' AND detail LIKE '%biometric%'").get());
+
+  assert.equal((await attempt({ sign: signLogin })).status, 401, 'a login signature is not a fingerprint proof');
+  assert.equal((await attempt({ key: 'A'.repeat(43) })).status, 401, 'the sign-in key is still required');
+  assert.equal((await attempt({ client: 'web' })).status, 400, 'phone app only');
+
+  await allow(srv, owner, token, phone.id, false);
+  assert.equal((await attempt()).status, 403, 'a master can withdraw it');
 });

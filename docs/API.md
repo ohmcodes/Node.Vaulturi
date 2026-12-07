@@ -236,6 +236,8 @@ Response `200`:
 
 **Second factor:** send exactly one of `otp`, `recoveryCode`, or `passkey` (the JSON result of `navigator.credentials.get()` for the `passkey` options from `/challenge`, as produced by `@simplewebauthn/browser`). User verification (PIN or biometric) is required. A failed passkey counts toward the lockout like a wrong code.
 
+A phone (`client: "app"`) that a master allowed may instead send `biometric: { "signature" }`: its device key's signature of `vaulturi-biometric/v1|<nonce>|<deviceId>` over the **login** nonce. `403 biometric_not_allowed` if no master allowed it; `authKey` is still required; audited as `login` with factor `biometric`.
+
 ### `POST /api/auth/refresh`
 
 Public (requires `x-vaulturi-client`). Rate limited.
