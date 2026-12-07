@@ -605,7 +605,7 @@ Step-up required. Response `200`: `{ "ok": true }`. Errors: `404 unknown_passkey
 
 Step-up required. Audited as `health_check`. Response `200`: `{ "items": [{ "id": "uuid", "secret": "v1...." }] }` (every live item's encrypted secret part). The client decrypts and checks them in memory.
 
-`GET /api/vault/secrets` also accepts `?for=offline` (the phone refreshing its offline copy; audited as `offline_sync` instead of `health_check`).
+`GET /api/vault/secrets` also accepts `?for=offline` (the desktop or phone app refreshing its offline copy; audited as `offline_sync` instead of `health_check`).
 
 ### `POST /api/vault/breach`
 

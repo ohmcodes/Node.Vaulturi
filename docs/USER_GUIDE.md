@@ -323,7 +323,11 @@ Passwords are released by the server only inside a 2FA reveal window, so a stole
 An attacker gets ciphertext and cannot decrypt it without your master password and Secret Key. Their next step would be to guess the master password offline against the derived key, which is hard because of Argon2id and the Secret Key. Change your master password after any server incident. See docs/SECURITY.md for details.
 
 **Can I use Vaulturi offline?**
-No. Vaulturi needs the server. An offline read-only cache is planned.
+Yes, read-only, in the **desktop app** and the **phone app** (not in a normal browser tab). It is on by default: sign in once while your server is reachable and the app saves an encrypted copy, including passwords. When the server is down, its address changed or you have no internet, open the app and unlock the copy with your master password (and Secret Key, unless the device remembers it). A new password is stored the next time you are online with secrets unlocked.
+
+- Turn it off, keep only titles and usernames, or change how long it lasts (default 7 days without a sync, limited by the server's `OFFLINE_MAX_DAYS`) in Settings, **Offline access**.
+- 10 wrong attempts delete the copy, and so do Sign out and a master locking or revoking the device. Lock keeps it.
+- Offline there is no 2FA check. You cannot add or edit items until the server is back; press **Go online** then.
 
 **Can I share items with other people?**
 No. Vaulturi is single-owner. Use Clip Relay only between your own devices.
@@ -338,7 +342,7 @@ Settings, About shows the build number. Compare it with the latest commit on Git
 Yes, in the phone's Settings, **Fingerprint**, with two separate switches:
 
 - **Use fingerprint instead of the 2FA code:** to unlock after Lock and to reveal secrets. A master must first allow it for that phone: on a master device open Devices and tick **Fingerprint unlock** on the phone's row (2FA needed). Until then the 2FA code is used. A new sign-in always needs the master password, Secret Key and 2FA.
-- **Use fingerprint to open the offline copy:** replaces typing the master password. Turn on Offline access first, then sign out and sign in once with your master password to finish.
+- **Use fingerprint to open the offline copy:** replaces typing the master password. With Offline access on, sign out and sign in once with your master password to finish.
 
 If you add or remove fingerprints in the phone's settings, Android may disable the stored key: the app then asks for the 2FA code or master password, and you can switch the option on again.
 
@@ -346,7 +350,7 @@ If you add or remove fingerprints in the phone's settings, Android may disable t
 Every device shows a label (Master, Editor or Viewer) in Devices and in Settings. If none of the devices you can use is a master, open Devices on the device you want and press **Make this device a master...**: it asks for your deployment token and a 2FA code. On the server you can also run `docker compose exec vaulturi node apps/server/bin/devices.js list` and then `... set <device name> master`.
 
 **Does the phone work without internet?**
-Optionally, read-only. In the phone's Settings turn on **Offline access**: it keeps an encrypted copy of your vault on the phone. Choose how many days it may go without a sync (the server sets the maximum) and whether passwords and keys are stored too (off by default). With no internet, the sign-in screen offers **Open the offline copy**: type your master password (and Secret Key, unless the phone remembers it). 10 wrong attempts delete the copy, and so do Sign out and a master locking or revoking the phone. Without internet there is no 2FA check, which is why storing secrets offline is a separate choice. Reconnect and press **Go online** (or sign in as usual) to edit and refresh the copy.
+Yes, read-only: see **Can I use Vaulturi offline?** above.
 
 **Why does my phone only show items, and how do I let it edit?**
 It is a *Viewer*. On a master device, open Devices and change the phone to *Can edit* or *Master* (2FA needed).

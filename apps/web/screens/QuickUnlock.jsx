@@ -7,7 +7,7 @@ import { getProfile } from '../libs/deviceStore.js';
 import { passkeySupported, sessionPasskey, passkeyError } from '../libs/passkey.js';
 import { Logo, Field, OtpInput, errMsg } from './ui.jsx';
 
-export default function QuickUnlock({ appName, device, sid, onUnlocked, onFullLogin }) {
+export default function QuickUnlock({ appName, device, sid, onUnlocked, onFullLogin, onOffline }) {
   const [canPasskey, setCanPasskey] = useState(false);
   useEffect(() => {
     getProfile().then((p) => setCanPasskey(p.passkeys > 0 && passkeySupported())).catch(() => {});
@@ -63,6 +63,7 @@ export default function QuickUnlock({ appName, device, sid, onUnlocked, onFullLo
         {err && <div className="error">{err}</div>}
         <button className="btn primary" disabled={busy || otp.length !== 6}>{busy ? 'Unlocking...' : 'Unlock'}</button>
         {canPasskey && <button type="button" className="btn" disabled={busy} onClick={() => submit('', { usePasskey: true })}>🔑 Use passkey instead</button>}
+        {onOffline && <button type="button" className="btn" disabled={busy} onClick={onOffline}>📴 Server unreachable? Open the offline copy</button>}
         <div className="row">
           <button type="button" className="btn ghost small" onClick={() => fullLogin(null)} disabled={busy}>Use master password instead</button>
           <span className="spacer" />

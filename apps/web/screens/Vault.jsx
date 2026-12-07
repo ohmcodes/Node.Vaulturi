@@ -16,7 +16,7 @@ function subtitle(meta) {
   return meta.username || meta.host || meta.url || meta.service || meta.issuer || meta.ssid || meta.platform || meta.database || '';
 }
 
-export default function Vault({ appName }) {
+export default function Vault({ appName, onGoOnline }) {
   const v = useVault();
   const [filter, setFilter] = useState({ type: 'all' });
   const [query, setQuery] = useState('');
@@ -95,6 +95,7 @@ export default function Vault({ appName }) {
           ))}
           <h6>Tools</h6>
           <button className={view === 'generator' ? 'on' : ''} onClick={() => tool('generator')}>⚙️ Generator</button>
+          {!v.offline && (<>
           <button className={view === 'health' ? 'on' : ''} onClick={() => tool('health')}>🩺 Password health</button>
           <button className={view === 'devices' ? 'on' : ''} onClick={() => tool('devices')}>
             📱 Devices {v.pendingDevices.length > 0 && <span className="badge warn">{v.pendingDevices.length}</span>}
@@ -102,16 +103,21 @@ export default function Vault({ appName }) {
           <button className={view === 'audit' ? 'on' : ''} onClick={() => tool('audit')}>📜 Activity log</button>
           <button className={view === 'trash' ? 'on' : ''} onClick={() => tool('trash')}><Icon name="trash" /> Trash</button>
           <button className={view === 'settings' ? 'on' : ''} onClick={() => tool('settings')}>🔧 Settings</button>
+          </>)}
         </nav>
         <div className="lockbar">
-          {reveal.active ? (
+          {v.offline ? (
+            <span className="muted small">📴 Offline</span>
+          ) : reveal.active ? (
             <button className="btn sm" onClick={v.hideSecrets} title="End the reveal window now">👁 {reveal.label} · Hide</button>
           ) : (
             <span className="muted small">🔒 Secrets hidden</span>
           )}
           <span className="spacer" />
           <button className="btn sm" onClick={() => v.lock('manual')} title="Lock (Ctrl+L). Unlock again with your 2FA code only.">Lock</button>
-          <button className="btn sm" onClick={() => v.lock('signout')} title="Sign out. The next unlock needs your master password and 2FA.">Sign out</button>
+          {v.offline
+            ? <button className="btn sm" onClick={onGoOnline} title="Try the server again">Go online</button>
+            : <button className="btn sm" onClick={() => v.lock('signout')} title="Sign out. The next unlock needs your master password and 2FA.">Sign out</button>}
         </div>
       </aside>
 
@@ -121,6 +127,7 @@ export default function Vault({ appName }) {
           <input ref={searchRef} className="input" placeholder="Search (Ctrl+K)" value={query} onChange={(e) => setQuery(e.target.value)} type="search" />
           {v.canEdit && <button className="btn primary" onClick={() => { setView('new'); setSelected(null); }} title="New item (Ctrl+Alt+N)">+ New</button>}
         </div>
+        {v.offline && <div className="muted small" style={{ padding: '8px 12px' }}>📴 Offline, read-only. Copy from {new Date(v.offline.savedAt).toLocaleString()}.{v.offline.secrets ? '' : ' Passwords are not stored offline.'}</div>}
         <div className="items">
           {visible.length === 0 && <div className="empty">{v.items.length ? 'No matches.' : 'Your vault is empty. Add your first item.'}</div>}
           {visible.map((it) => {
@@ -140,7 +147,7 @@ export default function Vault({ appName }) {
 
       <main className="main">
         {view === 'item' && current && <ItemView key={current.id} item={current} onEdit={() => setView('edit')} onClose={() => setSelected(null)} />}
-        {view === 'item' && !current && <div className="empty">{v.canEdit ? <>Select an item, or press <b>+ New</b>.</> : 'Select an item. This device is view only.'}</div>}
+        {view === 'item' && !current && <div className="empty">{v.canEdit ? <>Select an item, or press <b>+ New</b>.</> : v.offline ? 'Select an item.' : 'Select an item. This device is view only.'}</div>}
         {view === 'new' && (
           <ItemEditor
             defaultCategory={filter.type === 'category' ? filter.id : 'login'}

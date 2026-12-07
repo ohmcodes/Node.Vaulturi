@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added (offline during outages)
+
+- **The desktop app now works when the server is down** (changed IP, outage, no internet): it caches its own program files and keeps an encrypted, read-only copy of the vault, opened with the master password + Secret Key. Settings, Offline access.
+- **Offline copy is now on by default, including secrets** (7 days), on desktop and phone. A phone where you already saved offline settings keeps them.
+
+### Fixed
+
+- A server outage behind a proxy or tunnel (502, 521...) is no longer mistaken for a rejected session: it no longer signs you out, drops the phone's refresh token or deletes the offline copy.
+
 ### Added (fingerprint)
 
 - **Fingerprint unlock on the phone** (Settings, Fingerprint), two separate switches:

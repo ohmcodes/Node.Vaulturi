@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { execSync } from 'node:child_process';
+import swPlugin from './libs/swPlugin.js';
 
 const API = process.env.VAULTURI_API || 'http://127.0.0.1:3016';
 
@@ -16,7 +17,7 @@ function buildId() {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), swPlugin()],
   define: { __BUILD__: JSON.stringify(buildId()) },
   server: {
     port: 5173,

@@ -5,6 +5,8 @@ import { deriveMasterKeys, rewrapVaultKey, newSalt, KDF_DEFAULTS, decryptJSON, a
 import { CATEGORIES, APP_NAME } from '@vaulturi/shared';
 import { GET, POST, DEL } from '../libs/api.js';
 import { getProfile, saveProfile, forgetDevice } from '../libs/deviceStore.js';
+import { getPrefs, savePrefs, readCache, wipeCache, offlineSupported } from '../libs/offline.js';
+import { OFFLINE_DAY_CHOICES } from '@vaulturi/shared';
 import { detectAndParse } from '../libs/importers.js';
 import { useVault } from '../libs/vault.jsx';
 import { BackButton, Field, OtpInput, PasswordInput, StrengthMeter, errMsg, downloadText, emergencyKitText } from './ui.jsx';
@@ -18,6 +20,63 @@ function Section({ title, children }) {
       <h3>{title}</h3>
       <div className="stack">{children}</div>
     </div>
+  );
+}
+
+/** Desktop app only: the encrypted copy used when the server cannot be reached. */
+function OfflineAccess() {
+  const v = useVault();
+  const [prefs, setPrefs] = useState(null);
+  const [info, setInfo] = useState(null);
+  const refresh = () => readCache().then((c) => setInfo(c && { savedAt: c.savedAt, count: c.items.length, secrets: !!c.secrets }));
+  useEffect(() => {
+    getPrefs().then(setPrefs);
+    refresh();
+  }, []);
+  if (!prefs) return null;
+  const sync = async () => {
+    await v.syncOffline();
+    await refresh();
+  };
+  const change = async (patch) => {
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    await savePrefs(next);
+    await sync();
+  };
+  const max = v.account?.offlineMaxDays ?? 7;
+  return (
+    <Section title="Offline access">
+      <p className="muted small">
+        Keeps an encrypted copy of your vault on this computer, so you can still read it when your server is down or unreachable.
+        Opening it needs your master password and Secret Key; there is no 2FA check offline. 10 wrong tries delete it, and so does signing out.
+      </p>
+      {!max ? (
+        <div className="error">Your server turned offline copies off.</div>
+      ) : (
+        <>
+          <label className="check small"><input type="checkbox" checked={prefs.enabled} onChange={(e) => change({ enabled: e.target.checked })} /> Keep an offline copy</label>
+          {prefs.enabled && (
+            <>
+              <label className="check small"><input type="checkbox" checked={prefs.allowReveal} onChange={(e) => change({ allowReveal: e.target.checked })} /> Include passwords and other secrets</label>
+              <Field label="Delete the copy after this many days without a sync">
+                <select className="input" value={prefs.maxAgeDays} onChange={(e) => change({ maxAgeDays: Number(e.target.value) })}>
+                  {OFFLINE_DAY_CHOICES.map((d) => <option key={d} value={d}>{d}{d > max ? ` (server limit ${max})` : ''}</option>)}
+                </select>
+              </Field>
+              <div className="muted small">
+                {info ? `Last synced ${new Date(info.savedAt).toLocaleString()}, ${info.count} items, ${info.secrets ? 'with' : 'without'} secrets.` : 'No copy saved yet.'}
+                {info && prefs.allowReveal && !info.secrets && ' Reveal any password once, then press Sync now.'}
+              </div>
+              <div className="row">
+                <button className="btn sm" onClick={async () => { if (prefs.allowReveal && v.revealUntil < Date.now()) await v.requestStepUp().catch(() => {}); setTimeout(sync, 100); }}>Sync now</button>
+                <button className="btn sm danger" disabled={!info} onClick={() => wipeCache().then(refresh)}>Delete offline copy</button>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </Section>
   );
 }
 
@@ -341,6 +400,7 @@ export default function Settings({ onBack }) {
             <p className="muted">This device can change items and preferences. The master password, 2FA, passkeys and devices are managed from a master (key holder) device.</p>
           </div>
           <Preferences />
+          {offlineSupported() && <OfflineAccess />}
           <CustomCategories />
           <Backup />
           <About />
@@ -358,6 +418,7 @@ export default function Settings({ onBack }) {
             <h3>Viewer</h3>
             <p className="muted">This device can read, reveal (with 2FA) and copy, but not change anything. A master device can change that in Devices.</p>
           </div>
+          {offlineSupported() && <OfflineAccess />}
           <About />
           <ThisDevice />
         </div>
@@ -369,6 +430,7 @@ export default function Settings({ onBack }) {
       <div className="head"><BackButton onClick={onBack} /><h2 style={{ margin: 0, fontSize: 18 }}>Settings</h2></div>
       <div className="body">
         <Preferences />
+        {offlineSupported() && <OfflineAccess />}
         <CustomCategories />
         <ChangePassword />
         <TwoFactor />

@@ -1,5 +1,6 @@
 // API client for the native app: same endpoints as web, but client:'app' so the refresh token comes
 // back in the body and is kept in SecureStore instead of a cookie.
+import { isServerDown } from '@vaulturi/shared';
 import { getRefreshToken, saveRefreshToken } from './storage';
 
 let base = '';
@@ -21,8 +22,8 @@ export const setAccessToken = (t) => { accessToken = t; };
 export const getAccessToken = () => accessToken;
 export const setApiHandlers = (h) => { handlers = { ...handlers, ...h }; };
 
-/** True when the request never reached the server (no internet, server down, timeout). */
-export const isNetworkError = (e) => !!e && !e.status && (e.name === 'AbortError' || e instanceof TypeError || /network|timed? ?out|failed to fetch/i.test(String(e.message)));
+/** True when the server could not answer: no internet, wrong IP, timeout, or a proxy error (502, 521...). */
+export const isNetworkError = isServerDown;
 
 async function raw(method, path, body) {
   const headers = { 'x-vaulturi-client': 'mobile', accept: 'application/json' };
@@ -45,6 +46,7 @@ export async function refresh() {
   const rt = await getRefreshToken();
   if (!rt) return false;
   const { res, data } = await raw('POST', '/api/auth/refresh', { refreshToken: rt });
+  if (res.status >= 500) throw new ApiError(res.status, data); // outage: keep the refresh token
   if (!res.ok) { await saveRefreshToken(null); return false; }
   accessToken = data.accessToken;
   await saveRefreshToken(data.refreshToken);
@@ -57,7 +59,7 @@ export async function api(method, path, body, { retry = true } = {}) {
   if (res.status === 401 && retry && accessToken && data?.error === 'invalid_token' && (await refresh())) {
     return api(method, path, body, { retry: false });
   }
-  if (res.status === 401 && accessToken && ['session_revoked', 'device_not_approved', 'invalid_token', 'device_locked'].includes(data?.error)) handlers.unauthorized?.();
+  if (res.status === 401 && accessToken && ['session_revoked', 'device_not_approved', 'invalid_token', 'device_locked'].includes(data?.error)) handlers.unauthorized?.(data.error);
   if (res.status === 403 && data?.error === 'step_up_required' && retry && handlers.stepUp) {
     await handlers.stepUp();
     return api(method, path, body, { retry: false });

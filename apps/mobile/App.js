@@ -10,7 +10,7 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { StatusBar } from 'expo-status-bar';
 import * as ScreenCapture from 'expo-screen-capture';
 import { decryptJSON, encryptJSON, aad, b64u, randomBytes } from '@vaulturi/crypto';
-import { splitFields } from '@vaulturi/shared';
+import { splitFields, OFFLINE_DEFAULT_PREFS } from '@vaulturi/shared';
 import { GET, POST, PUT, DEL, setBaseUrl, setAccessToken, getAccessToken, getBaseUrl, setApiHandlers, isNetworkError } from './libs/api';
 import { getServer, saveServer, getDevice, saveRefreshToken, getRefreshToken, getBioPrefs, saveBioPrefs } from './libs/storage';
 import { fingerprintAvailable, confirmFingerprint, storeUnlockKey, removeUnlockKey, signWithFingerprint, hasFingerprintSeal, wipeFingerprintOffline } from './libs/biometric';
@@ -82,7 +82,7 @@ function Main() {
   const [offlineSecrets, setOfflineSecrets] = useState(null);
   const [offlineSavedAt, setOfflineSavedAt] = useState(0);
   const [offlineReady, setOfflineReady] = useState(false); // a usable offline copy exists
-  const [prefs, setPrefs] = useState({ enabled: false, maxAgeDays: 3, allowReveal: false });
+  const [prefs, setPrefs] = useState(OFFLINE_DEFAULT_PREFS);
   const [serverMaxDays, setServerMaxDays] = useState(7);
   const [cacheInfo, setCacheInfo] = useState(null);
   // fingerprint
@@ -132,6 +132,7 @@ function Main() {
     let reachable = true;
     try {
       const st = await GET('/api/setup/status');
+      if (!st) reachable = false; // e.g. a captive portal page instead of the vault
       if (st?.appName) setAppName(st.appName);
     } catch (e) {
       reachable = !isNetworkError(e);
@@ -155,7 +156,7 @@ function Main() {
 
   // hard = end the session (sign out / rejected / revoked / locked by a master): master password needed
   // next time and the offline copy is deleted. soft = lock: forget everything in memory, keep the session.
-  const lock = useCallback(async (reason = '', { hard = false } = {}) => {
+  const lock = useCallback(async (reason = '', { hard = false, keepCopy = false } = {}) => {
     ws.current?.close();
     ws.current = null;
     key.current = null;
@@ -164,10 +165,13 @@ function Main() {
       if (rt || getAccessToken()) await POST('/api/auth/logout', rt ? { refreshToken: rt } : {}, { retry: false }).catch(() => {});
       await saveRefreshToken(null);
       await clearQuick().catch(() => {});
-      await wipeCache();
-      await wipeFingerprintOffline();
-      setBioSeal(false);
-      setCacheInfo(null);
+      // A mere token expiry keeps the offline copy; sign-out and a revoked or locked device delete it.
+      if (!keepCopy) {
+        await wipeCache();
+        await wipeFingerprintOffline();
+        setBioSeal(false);
+        setCacheInfo(null);
+      }
     }
     setAccessToken(null);
     setItems([]);
@@ -229,7 +233,7 @@ function Main() {
 
   const requestStepUp = useCallback(() => new Promise((resolve, reject) => setStepUp({ resolve, reject })), []);
   useEffect(() => {
-    setApiHandlers({ stepUp: requestStepUp, unauthorized: () => lock('Session ended. Sign in again.', { hard: true }) });
+    setApiHandlers({ stepUp: requestStepUp, unauthorized: (code) => lock('Session ended. Sign in again.', { hard: true, keepCopy: code === 'invalid_token' }) });
   }, [requestStepUp, lock]);
 
   // ---- offline copy: refresh it from what the server just sent ----
@@ -250,6 +254,13 @@ function Main() {
       await refreshCacheInfo();
     } catch { /* the offline copy is best effort */ }
   }, [prefs, appName, refreshCacheInfo]);
+
+  // A new reveal window (2FA just entered) is the chance to store the latest secrets.
+  const revealOpen = revealUntil > now;
+  useEffect(() => {
+    if (revealOpen && phase === 'vault' && rowsRef.current.length) syncOffline();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealOpen]);
 
   const loadItems = useCallback(async () => {
     const { items: rows } = await GET('/api/items');
