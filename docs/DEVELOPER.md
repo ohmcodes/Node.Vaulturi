@@ -102,10 +102,11 @@ Rules that matter:
 
 - Any field with `secret: true` goes into the encrypted **secret** part and is released only after step-up. Everything else goes into the listable **meta** part. Be deliberate: a value in meta can be seen by anyone with an unlocked session without a 2FA check.
 - `copy: true` adds a copy button. The clipboard is auto-cleared.
-- `type` decides the input control (`text`, `password`, `url`, `textarea`, `number`, `totp`, `email`). `totp` fields feed the live code display.
+- `type` decides the input control (`text`, `password`, `url`, `textarea`, `number`, `totp`, `email`, `image`). `totp` fields feed the live code display; image values are client-side cropped JPEG data and must be marked secret.
 - Existing items keep their category id, so do not rename an `id` after release. Change the `label` instead.
 - Users can also create custom categories in the app (Settings, or "+ New category..." in the item editor). Those reuse a base category's fields. Nothing server-side needs to change.
 - Field types: `text`, `url` (gets an Open button), `number`, `password` (generator + strength meter with character count), `textarea`, `codes` (multi-line secret with "Import from file" and a Download button when revealed) and `totp` (live code).
+- The **Cards & IDs** screen saves images and card details through the regular encrypted item flow. Image crops are client-side and each image is size-limited so the combined secret envelope remains within the existing item limit; do not add an upload endpoint or put scans in `meta`.
 
 ### Adding a generator
 
@@ -252,10 +253,10 @@ Then `npm start` (`expo start --dev-client`) for the Metro bundler.
 ### Building an APK
 
 ```powershell
-powershell -File deploy/scripts/build-android.ps1 -JavaHome C:\Java\jdk-17.0.21+9
+npm run build:apk -- -JavaHome C:\Java\jdk-17.0.21+9
 ```
 
-It runs `expo prebuild --clean` and `gradlew assembleRelease` for arm64 (add `-AllAbis` for 32-bit and emulators) and prints the path: `apps/mobile/android/app/build/outputs/apk/release/app-release.apk`. Needs **JDK 17** (Gradle rejects Java 25, which Android Studio bundles) and the Android SDK; Gradle installs the CMake it needs. The APK is signed with the debug key: fine for installing on your own phone ("install unknown apps"), not for the Play Store. Notes: keep Expo package versions at the SDK's (`npx expo install --fix`, no `*` ranges: they pulled Expo 58 modules into an SDK 54 app), and `metro.config.js` maps `hash-wasm` to a stub because Hermes has no WebAssembly (the native Argon2 replaces it).
+Or run `npm run build:apk` to use the default paths. It runs `expo prebuild --clean` and `gradlew assembleRelease` for arm64 (add `-- -AllAbis` for 32-bit and emulators) and prints the path: `apps/mobile/android/app/build/outputs/apk/release/app-release.apk`. Needs **JDK 17** (Gradle rejects Java 25, which Android Studio bundles) and the Android SDK; Gradle installs the CMake it needs. The APK is signed with the debug key: fine for installing on your own phone ("install unknown apps"), not for the Play Store. Notes: keep Expo package versions at the SDK's (`npx expo install --fix`, no `*` ranges: they pulled Expo 58 modules into an SDK 54 app), and `metro.config.js` maps `hash-wasm` to a stub because Hermes has no WebAssembly (the native Argon2 replaces it).
 
 The mobile app sends `x-vaulturi-client: mobile` on every request and uses `Argon2` from the native module via `setArgon2Impl` in `packages/crypto`. Native projects are generated and should not be committed. The `.gitignore` already excludes `apps/mobile/android/`, `apps/mobile/ios/` and `apps/mobile/.expo/`.
 

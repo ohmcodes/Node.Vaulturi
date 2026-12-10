@@ -2,7 +2,7 @@
 // optional groups of fields from any category (even the same one twice), split into the encrypted
 // meta and secret parts by @vaulturi/shared.
 import { useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { CATEGORIES, getCategory, fieldSections, itemGroups, generatePassword } from '@vaulturi/shared';
 import { s, C, Btn, Field, Input, Header } from './common';
 
@@ -16,6 +16,14 @@ function Chip({ label, on, onPress }) {
 
 function FieldInput({ f, value, onChange }) {
   const [show, setShow] = useState(false);
+  if (f.type === 'image') {
+    return (
+      <View style={{ gap: 6 }}>
+        {value ? <Image source={{ uri: value }} resizeMode="contain" style={{ width: '100%', height: 180 }} /> : null}
+        <Text style={s.muted}>Add or crop card scans in the web Cards & IDs screen.</Text>
+      </View>
+    );
+  }
   if (f.type === 'password') {
     return (
       <View style={{ gap: 6 }}>

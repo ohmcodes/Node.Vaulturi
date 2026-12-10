@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Cards & IDs screen:** add identity, payment, loyalty and membership cards; upload or capture front/back scans, crop them locally, save images and details encrypted, and copy text fields.
+- Root `npm run build:apk` script for building the Android release APK.
+
 ### Changed (fingerprint sign-in)
 
 - **Phone: with fingerprint on, the finger alone signs in**, also after Sign out or an ended session, on phones a master allowed. Sign in once with the master password to set it up. Needs the updated server.

@@ -69,6 +69,12 @@ another group's values) keeps every field distinct,
 leaves existing entries byte-for-byte unchanged, and needs no schema or server change. Always read
 fields through `fieldSections()` / `itemGroups()`, never by iterating one category's `fields`.
 
+### Why are card scans treated as secret item fields?
+Images and card details are sensitive and must stay in the encrypted `secret` envelope, never
+`meta`. The Cards & IDs screen crops and resizes images locally, with a bounded data size so the
+normal item envelope limit still applies. Keep this on the existing client-side item path; do not
+add plaintext upload storage or a server image route.
+
 ### Why does Lock now keep the session?
 Lock used to be a full sign-out, which meant the master password on every unlock. That is the right
 default for a shared machine but a poor one for a phone or personal PC you lock all day. Quick unlock

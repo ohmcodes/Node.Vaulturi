@@ -11,6 +11,7 @@ import Audit from './Audit.jsx';
 import Settings from './Settings.jsx';
 import Trash from './Trash.jsx';
 import Health from './Health.jsx';
+import Cards from './Cards.jsx';
 
 function subtitle(meta) {
   return meta.username || meta.host || meta.url || meta.service || meta.issuer || meta.ssid || meta.platform || meta.database || '';
@@ -21,7 +22,7 @@ export default function Vault({ appName, onGoOnline }) {
   const [filter, setFilter] = useState({ type: 'all' });
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(null);
-  const [view, setView] = useState('item'); // item | new | edit | generator | health | devices | audit | settings | trash
+  const [view, setView] = useState('item'); // item | new | edit | generator | health | devices | audit | settings | trash | cards
   const [navOpen, setNavOpen] = useState(false);
   const searchRef = useRef(null);
   const reveal = useCountdown(v.revealUntil);
@@ -94,6 +95,7 @@ export default function Vault({ appName, onGoOnline }) {
             <button key={t} className={filter.type === 'tag' && filter.id === t ? 'on' : ''} onClick={() => pick({ type: 'tag', id: t })}><Icon name="tag" /> {t}</button>
           ))}
           <h6>Tools</h6>
+          <button className={view === 'cards' ? 'on' : ''} onClick={() => tool('cards')}>💳 Cards & IDs</button>
           <button className={view === 'generator' ? 'on' : ''} onClick={() => tool('generator')}>⚙️ Generator</button>
           {!v.offline && (<>
           <button className={view === 'health' ? 'on' : ''} onClick={() => tool('health')}>🩺 Password health</button>
@@ -162,6 +164,7 @@ export default function Vault({ appName, onGoOnline }) {
         {view === 'audit' && <Audit onBack={() => setView('item')} />}
         {view === 'trash' && <Trash onBack={() => setView('item')} />}
         {view === 'settings' && <Settings onBack={() => setView('item')} />}
+        {view === 'cards' && <Cards onBack={() => setView('item')} onOpenItem={(id) => { setSelected(id); setView('item'); }} />}
       </main>
     </div>
   );

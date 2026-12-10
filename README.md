@@ -2,7 +2,7 @@
 
 Vaulturi is a self-hosted, single-owner, zero-knowledge credential vault. You run the server on your own machine or VPS, and the web app, Windows desktop app and mobile app all talk to it. The server stores only ciphertext. Your master password and Secret Key never leave your devices.
 
-It stores passwords, API keys and secrets, JWT and other tokens, server IPs with passwords and SSH keys, database connections, Wi-Fi passwords, social-network logins and secure notes.
+It stores passwords, API keys and secrets, JWT and other tokens, server IPs with passwords and SSH keys, database connections, Wi-Fi passwords, social-network logins, secure notes, and scanned IDs and cards.
 
 ## Highlights
 
@@ -13,7 +13,7 @@ It stores passwords, API keys and secrets, JWT and other tokens, server IPs with
 - **2FA-gated secrets:** the list shows titles and usernames. Passwords and keys are released only inside a TOTP "reveal window" (default 5 minutes), and every reveal is audited.
 - **Device whitelist:** each device has its own ECDSA P-256 key. New devices wait for approval from a trusted device.
 - **Clip Relay:** send a value to your other online devices. It is end-to-end encrypted, relayed over WebSocket, and kept in server memory for 60 seconds only.
-- **Categories:** Logins, Social Media, Servers, API Keys and Secrets, Tokens and JWT, Databases, Wi-Fi, Recovery Codes, Secure Notes, plus custom categories.
+- **Categories:** Logins, Social Media, Servers, API Keys and Secrets, Tokens and JWT, Databases, Wi-Fi, Recovery Codes, Secure Notes, Cards & IDs, plus custom categories. Card scans are cropped and encrypted on your device; text details have clipboard buttons.
 - **Everyday tools:** tags, favorites, search (Ctrl+K), password and passphrase generator, live TOTP codes for stored 2FA secrets, trash with restore.
 - **Audit:** a hash-chained, append-only activity log that can be verified in the app.
 - **Portability:** encrypted backup export and restore, plus import from Bitwarden JSON/CSV and generic CSV.
@@ -91,6 +91,8 @@ On first launch, enter your server's `https://` address. Plain `http://` is acce
 ## Mobile (Expo, experimental)
 
 `apps/mobile` is an Expo React Native app. It is written, but it has not been built or tested on a device yet. It is intentionally outside the npm workspaces. It needs a development build (not Expo Go) because it uses native crypto modules. Setup steps are in [docs/DEVELOPER.md](docs/DEVELOPER.md#mobile-setup).
+
+Build a sideloadable arm64 release APK on Windows with `npm run build:apk`. The script needs JDK 17 and the Android SDK; see [docs/DEVELOPER.md](docs/DEVELOPER.md#building-an-apk) for custom paths and other ABIs.
 
 ## Repository layout
 

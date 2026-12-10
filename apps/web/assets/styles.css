@@ -170,6 +170,18 @@ table.grid th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .section h3 { margin: 0 0 10px; font-size: 15px; }
 .meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .meter i { display: block; height: 100%; }
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.card-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; color: var(--text); text-align: left; cursor: pointer; margin: 0; }
+.card-tile:hover { border-color: var(--accent); }
+.card-images > div { flex: 1; min-width: 220px; }
+.card-image-input { align-items: flex-start; }
+.card-image-preview img, .card-scan { display: block; max-width: 100%; max-height: 320px; object-fit: contain; border-radius: 8px; border: 1px solid var(--line); }
+.card-image-preview { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.crop-stage { position: relative; display: inline-block; max-width: 100%; max-height: 360px; touch-action: none; cursor: crosshair; }
+.crop-stage img { display: block; max-width: 100%; max-height: 360px; user-select: none; }
+.crop-selection { position: absolute; border: 2px solid var(--accent); background: rgb(20 184 166 / 0.18); pointer-events: none; }
+.card-detail { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
+.card-detail-value { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---------- overlays ---------- */
 .modal-bg { position: fixed; inset: 0; background: rgb(0 0 0 / 0.55); display: grid; place-items: center; z-index: 50; padding: 16px; }
@@ -198,4 +210,6 @@ table.grid th { font-size: 12px; color: var(--muted); font-weight: 500; }
   .kv { grid-template-columns: 1fr auto; }
   .kv .k { grid-column: 1 / -1; margin-top: 6px; }
   .codes { grid-template-columns: 1fr; }
+  .card-detail { grid-template-columns: minmax(0, 1fr) auto; }
+  .card-detail > .muted { grid-column: 1 / -1; }
 }

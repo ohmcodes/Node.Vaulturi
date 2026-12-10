@@ -1,6 +1,6 @@
 // Vault list (search + category chips) and item detail with step-up reveal, copy and clip relay.
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { CATEGORIES, CATEGORY_EMOJI, getCategory, fieldSections, itemGroups, searchItems, totpCode } from '@vaulturi/shared';
 import { s, C, Btn, Input, Header } from './common';
@@ -139,6 +139,17 @@ export function ItemDetail({ item, customCategories, reveal, onBack, onCopied, s
             <View key={f.key} style={s.card}>
               <Text style={s.label}>One-time code</Text>
               {secret ? <TotpRow secret={secret[f.key]} onCopy={(c) => copy(c, 'totp')} /> : <Btn small title="Show" onPress={load} />}
+            </View>
+          );
+        }
+        if (f.type === 'image') {
+          return (
+            <View key={f.key} style={s.card}>
+              <Text style={s.label}>{f.label} 🔒</Text>
+              {secret && shown[f.key] && secret[f.key]
+                ? <Image source={{ uri: secret[f.key] }} resizeMode="contain" style={{ width: '100%', height: 220 }} />
+                : <Text style={s.mono}>{shown[f.key] ? 'No image saved' : '••••••••••••'}</Text>}
+              <Btn small title={shown[f.key] ? 'Hide' : 'Reveal'} onPress={async () => { if (shown[f.key]) return setShown((x) => ({ ...x, [f.key]: false })); if (await load()) setShown((x) => ({ ...x, [f.key]: true })); }} />
             </View>
           );
         }

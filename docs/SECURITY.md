@@ -56,6 +56,9 @@ authKey = HKDF(master, info="vaulturi/auth/v1")   -> login proof
   fails authentication.
 * Encrypted settings (custom categories, preferences) and Clip Relay messages use the same
   envelope with their own AAD.
+* Card and ID scans are cropped/resized into JPEG data on the client and stored only in the
+  item's encrypted `secret` envelope. The server receives ciphertext only; card numbers, security
+  codes, names and image contents are not put in `meta`.
 
 ## 4. Authentication: three factors
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { CATEGORIES, getCategory, fieldSections, itemGroups, generatePassword } from '@vaulturi/shared';
 import { useVault } from '../libs/vault.jsx';
 import { BackButton, Field, PasswordInput, StrengthMeter, errMsg, readTextFile } from './ui.jsx';
+import CardImageInput from './CardImageInput.jsx';
 
 const NEW_CATEGORY = '__new__';
 
@@ -147,7 +148,9 @@ export default function ItemEditor({ item, defaultCategory = 'login', onCancel, 
             )}
         {s.fields.map((f) => (
           <Field key={f.key} label={`${f.label}${f.secret ? ' 🔒' : ''}`}>
-            {f.type === 'textarea' ? (
+            {f.type === 'image' ? (
+              <CardImageInput value={values[f.key] || ''} onChange={(value) => set(f.key, value)} />
+            ) : f.type === 'textarea' ? (
               <textarea className="textarea" value={values[f.key] || ''} onChange={(e) => set(f.key, e.target.value)} spellCheck={false} />
             ) : f.type === 'codes' ? (
               <div className="stack">
