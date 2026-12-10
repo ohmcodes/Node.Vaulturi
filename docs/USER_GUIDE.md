@@ -77,6 +77,7 @@ The main screen lists items, newest first, with their category icon, title and u
 | Wi-Fi | SSID, security type, password |
 | Recovery Codes | Service, account, website, recovery / backup codes (paste them or import the `.txt` file), recovery key |
 | Secure Notes | Free text |
+| Cards & IDs | Identity, payment, loyalty and membership cards; front/back scans and encrypted text details |
 
 **One entry, several groups of fields.** To keep everything about one thing in a single entry, use **Add a group of fields** in the editor and pick any category, even the entry's own. For example:
 
@@ -93,6 +94,10 @@ You can also create custom categories. In the item editor, open the category men
 **Websites:** a website or profile URL shows an **Open** button that opens it in your browser.
 
 Any item can carry extra custom fields. Secret custom fields are encrypted like the built-in secret fields.
+
+### Cards and IDs
+
+Open **Cards & IDs** in Tools to add a driver license, passport, credit/debit card, points card or membership card. Choose **Upload / scan with camera** for each side, drag on the preview to crop it, then use the text fields for details read from the card. Text details have copy buttons. Images and sensitive fields are resized and encrypted on your device in the item's secret data; they are not sent as plaintext. Revealing details uses the normal 2FA step-up window. Keep scans tightly cropped, and do not store images you do not need.
 
 ### Adding an item
 

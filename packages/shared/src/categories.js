@@ -8,9 +8,9 @@
 // type 'codes' is a multi-line secret (2FA backup codes) that can also be filled from a .txt file.
 
 /** Emoji for the category `icon` names, for clients without an icon font (the phone). */
-export const CATEGORY_EMOJI = { key: '🔑', users: '👥', server: '🖥️', code: '🧩', ticket: '🎫', database: '🗄️', wifi: '📶', remote: '🖧', lifebuoy: '🛟', note: '📝' };
+export const CATEGORY_EMOJI = { key: '🔑', users: '👥', server: '🖥️', code: '🧩', ticket: '🎫', database: '🗄️', wifi: '📶', remote: '🖧', lifebuoy: '🛟', note: '📝', card: '💳' };
 
-/** @typedef {{ key:string, label:string, type:'text'|'password'|'url'|'textarea'|'codes'|'number'|'totp'|'email', secret?:boolean, copy?:boolean }} Field */
+/** @typedef {{ key:string, label:string, type:'text'|'password'|'url'|'textarea'|'codes'|'number'|'totp'|'email'|'image', secret?:boolean, copy?:boolean }} Field */
 
 /** @type {Array<{ id:string, label:string, icon:string, fields:Field[] }>} */
 export const CATEGORIES = [
@@ -131,6 +131,22 @@ export const CATEGORIES = [
     label: 'Secure Notes',
     icon: 'note',
     fields: [{ key: 'body', label: 'Note', type: 'textarea', secret: true, copy: true }],
+  },
+  {
+    id: 'card',
+    label: 'Cards & IDs',
+    icon: 'card',
+    fields: [
+      { key: 'cardKind', label: 'Type', type: 'text' },
+      { key: 'issuer', label: 'Issuer', type: 'text', secret: true, copy: true },
+      { key: 'cardholder', label: 'Name on card', type: 'text', secret: true, copy: true },
+      { key: 'number', label: 'Card / document number', type: 'text', secret: true, copy: true },
+      { key: 'memberId', label: 'Member / points number', type: 'text', secret: true, copy: true },
+      { key: 'expiry', label: 'Expiry date', type: 'text', secret: true, copy: true },
+      { key: 'securityCode', label: 'Security code', type: 'text', secret: true, copy: true },
+      { key: 'frontImage', label: 'Front side', type: 'image', secret: true, copy: false },
+      { key: 'backImage', label: 'Back side', type: 'image', secret: true, copy: false },
+    ],
   },
 ];
 

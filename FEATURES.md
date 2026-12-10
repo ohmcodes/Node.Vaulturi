@@ -6,7 +6,8 @@ Status key: `[x]` done, `[ ]` planned or not yet done. Mobile items are marked "
 
 - [x] Encrypted items with separate listable (meta) and secret parts
 - [x] Field groups: one entry can hold several groups of fields from any category (even the same one twice, e.g. RustDesk + AnyDesk), listed under each category, searchable and health-checked
-- [x] Categories: Logins, Social Media, Servers, Remote Access (RustDesk, AnyDesk, TeamViewer, RDP, VNC), API Keys and Secrets, Tokens and JWT, Databases, Wi-Fi, Recovery Codes, Secure Notes
+- [x] Categories: Logins, Social Media, Servers, Remote Access (RustDesk, AnyDesk, TeamViewer, RDP, VNC), API Keys and Secrets, Tokens and JWT, Databases, Wi-Fi, Recovery Codes, Secure Notes, Cards & IDs
+- [x] Cards & IDs screen: capture or upload front/back scans, crop and resize locally, store encrypted images and details, copy text fields
 - [x] Custom categories built on the base categories, created in Settings or straight from the item editor
 - [x] Backup codes field (paste or import a .txt file; copy or download when revealed)
 - [x] Open button on website fields

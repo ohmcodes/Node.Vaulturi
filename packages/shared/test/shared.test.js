@@ -48,6 +48,22 @@ test('splitFields puts secret fields in the secret part', () => {
   assert.equal(secret.notes, 'n');
 });
 
+test('card details and scans are stored in the secret part', () => {
+  const { meta, secret } = splitFields('card', {
+    title: 'Travel card',
+    cardKind: 'Credit / debit card',
+    number: '4111 1111 1111 1111',
+    frontImage: 'data:image/jpeg;base64,front',
+    backImage: 'data:image/jpeg;base64,back',
+  });
+  assert.equal(meta.cardKind, 'Credit / debit card');
+  assert.equal(meta.number, undefined);
+  assert.equal(meta.frontImage, undefined);
+  assert.equal(secret.number, '4111 1111 1111 1111');
+  assert.equal(secret.frontImage, 'data:image/jpeg;base64,front');
+  assert.equal(secret.backImage, 'data:image/jpeg;base64,back');
+});
+
 test('custom category inherits base fields', () => {
   const c = getCategory('crypto', [{ id: 'crypto', label: 'Crypto wallets', base: 'apikey' }]);
   assert.equal(c.label, 'Crypto wallets');

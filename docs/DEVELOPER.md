@@ -102,10 +102,11 @@ Rules that matter:
 
 - Any field with `secret: true` goes into the encrypted **secret** part and is released only after step-up. Everything else goes into the listable **meta** part. Be deliberate: a value in meta can be seen by anyone with an unlocked session without a 2FA check.
 - `copy: true` adds a copy button. The clipboard is auto-cleared.
-- `type` decides the input control (`text`, `password`, `url`, `textarea`, `number`, `totp`, `email`). `totp` fields feed the live code display.
+- `type` decides the input control (`text`, `password`, `url`, `textarea`, `number`, `totp`, `email`, `image`). `totp` fields feed the live code display; image values are client-side cropped JPEG data and must be marked secret.
 - Existing items keep their category id, so do not rename an `id` after release. Change the `label` instead.
 - Users can also create custom categories in the app (Settings, or "+ New category..." in the item editor). Those reuse a base category's fields. Nothing server-side needs to change.
 - Field types: `text`, `url` (gets an Open button), `number`, `password` (generator + strength meter with character count), `textarea`, `codes` (multi-line secret with "Import from file" and a Download button when revealed) and `totp` (live code).
+- The **Cards & IDs** screen saves images and card details through the regular encrypted item flow. Image crops are client-side and each image is size-limited so the combined secret envelope remains within the existing item limit; do not add an upload endpoint or put scans in `meta`.
 
 ### Adding a generator
 

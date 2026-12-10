@@ -114,6 +114,19 @@ export default function ItemView({ item, onEdit, onClose }) {
         );
         continue;
       }
+      if (f.type === 'image') {
+        rows.push(
+          <Row key={f.key} label={f.label}>
+            <div className="v">{shown[f.key] && secret
+              ? <img className="card-scan" src={secret[f.key]} alt={f.label} />
+              : '••••••••••••'}</div>
+            <div className="acts">
+              <button className="btn sm" disabled={busy} onClick={() => toggle(f.key)}>{shown[f.key] ? 'Hide' : 'Reveal'}</button>
+            </div>
+          </Row>,
+        );
+        continue;
+      }
       rows.push(
         <Row key={f.key} label={f.label}>
           <div className="v">{shown[f.key] && secret ? secret[f.key] : '••••••••••••'}</div>
