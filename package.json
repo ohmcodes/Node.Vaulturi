@@ -23,6 +23,7 @@
     "start": "npm run start -w @vaulturi/server",
     "desktop": "npm run start -w @vaulturi/desktop",
     "desktop:dist": "npm run dist -w @vaulturi/desktop",
+    "build:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/scripts/build-android.ps1",
     "test": "npm test -w @vaulturi/crypto -w @vaulturi/shared -w @vaulturi/server",
     "backup": "node deploy/scripts/backup.js",
     "setup-token": "node apps/server/bin/setup-token.js",

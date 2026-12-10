@@ -253,10 +253,10 @@ Then `npm start` (`expo start --dev-client`) for the Metro bundler.
 ### Building an APK
 
 ```powershell
-powershell -File deploy/scripts/build-android.ps1 -JavaHome C:\Java\jdk-17.0.21+9
+npm run build:apk -- -JavaHome C:\Java\jdk-17.0.21+9
 ```
 
-It runs `expo prebuild --clean` and `gradlew assembleRelease` for arm64 (add `-AllAbis` for 32-bit and emulators) and prints the path: `apps/mobile/android/app/build/outputs/apk/release/app-release.apk`. Needs **JDK 17** (Gradle rejects Java 25, which Android Studio bundles) and the Android SDK; Gradle installs the CMake it needs. The APK is signed with the debug key: fine for installing on your own phone ("install unknown apps"), not for the Play Store. Notes: keep Expo package versions at the SDK's (`npx expo install --fix`, no `*` ranges: they pulled Expo 58 modules into an SDK 54 app), and `metro.config.js` maps `hash-wasm` to a stub because Hermes has no WebAssembly (the native Argon2 replaces it).
+Or run `npm run build:apk` to use the default paths. It runs `expo prebuild --clean` and `gradlew assembleRelease` for arm64 (add `-- -AllAbis` for 32-bit and emulators) and prints the path: `apps/mobile/android/app/build/outputs/apk/release/app-release.apk`. Needs **JDK 17** (Gradle rejects Java 25, which Android Studio bundles) and the Android SDK; Gradle installs the CMake it needs. The APK is signed with the debug key: fine for installing on your own phone ("install unknown apps"), not for the Play Store. Notes: keep Expo package versions at the SDK's (`npx expo install --fix`, no `*` ranges: they pulled Expo 58 modules into an SDK 54 app), and `metro.config.js` maps `hash-wasm` to a stub because Hermes has no WebAssembly (the native Argon2 replaces it).
 
 The mobile app sends `x-vaulturi-client: mobile` on every request and uses `Argon2` from the native module via `setArgon2Impl` in `packages/crypto`. Native projects are generated and should not be committed. The `.gitignore` already excludes `apps/mobile/android/`, `apps/mobile/ios/` and `apps/mobile/.expo/`.
 

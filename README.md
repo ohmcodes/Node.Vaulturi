@@ -92,6 +92,8 @@ On first launch, enter your server's `https://` address. Plain `http://` is acce
 
 `apps/mobile` is an Expo React Native app. It is written, but it has not been built or tested on a device yet. It is intentionally outside the npm workspaces. It needs a development build (not Expo Go) because it uses native crypto modules. Setup steps are in [docs/DEVELOPER.md](docs/DEVELOPER.md#mobile-setup).
 
+Build a sideloadable arm64 release APK on Windows with `npm run build:apk`. The script needs JDK 17 and the Android SDK; see [docs/DEVELOPER.md](docs/DEVELOPER.md#building-an-apk) for custom paths and other ABIs.
+
 ## Repository layout
 
 ```

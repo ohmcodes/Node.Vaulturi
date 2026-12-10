@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **Cards & IDs screen:** add identity, payment, loyalty and membership cards; upload or capture front/back scans, crop them locally, save images and details encrypted, and copy text fields.
+- Root `npm run build:apk` script for building the Android release APK.
 
 ### Changed (fingerprint sign-in)
 
